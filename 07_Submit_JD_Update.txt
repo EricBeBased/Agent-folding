@@ -119,7 +119,10 @@ beginDialog:
             - kind: SetVariable
               id: setVariable_fuAskFirst
               variable: Topic.FUAsk
-              value: ="Before I put this together for submission, " & Switch(CountRows(Topic.FU), 1, "one quick question", 2, "two quick questions", "three quick questions") & " so HR can process your request." & Char(10) & Char(10) & First(Topic.FU).Q
+              value: |-
+                ="Before I put this together for submission, I have " & Switch(CountRows(Topic.FU), 1, "one quick question", 2, "two quick questions", "a few quick questions") & " to help HR review your request." & Char(10) & Char(10) &
+                With({w: Trim(First(Topic.FU).Why)}, If(Len(w) = 0, "", w & If(EndsWith(w, ".") || EndsWith(w, "!"), " ", ". "))) &
+                First(Topic.FU).Q
 
             - kind: Question
               id: question_fu
@@ -251,7 +254,10 @@ beginDialog:
                             - kind: SetVariable
                               id: setVariable_fuAskNext
                               variable: Topic.FUAsk
-                              value: =If(IsBlank(Trim(Topic.RAnswer)), "", Topic.RAnswer & Char(10) & Char(10)) & Index(Topic.FU, Topic.FUIndex).Q
+                              value: |-
+                                =If(IsBlank(Trim(Topic.RAnswer)), "", Topic.RAnswer & Char(10) & Char(10)) &
+                                With({w: Trim(Index(Topic.FU, Topic.FUIndex).Why)}, If(Len(w) = 0, "", w & If(EndsWith(w, ".") || EndsWith(w, "!"), " ", ". "))) &
+                                Index(Topic.FU, Topic.FUIndex).Q
 
                             - kind: GotoAction
                               id: gotoAction_fuNext

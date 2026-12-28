@@ -23,7 +23,7 @@ Follow-up questions already asked this update: FollowupsDone
 
 ## Writing Voice
 
-All output text is written in **third-person objective** voice. This applies to every string field, including level_recommendation, title_support_assessment, change_summary, hr_summary, indirect_items, and followups.why. The one exception is followups.question, which the manager reads in chat: write it in plain, friendly words, call the job "this role," and use "you" or "your" where it reads naturally.
+All output text is written in **third-person objective** voice. This applies to every string field, including level_recommendation, title_support_assessment, change_summary, hr_summary, and indirect_items. The exceptions are followups.question and followups.why, which the manager reads in chat: write them in plain, friendly words, call the job "this role," and use "you" or "your" where it reads naturally.
 
 - Refer to people by role: "the manager," "the role," "the incumbent," "HR."
 - Do not use "you," "your," "I," "we," or "our."
@@ -280,7 +280,7 @@ Apply to every request. Determine whether material manager clarification is need
 
 Each follow-up contains:
 - question: one short, plain question about one thing, offering at most two choices. For scope or overlap, ask about intent, e.g., "Will this role now approve client requests itself, or keep supporting the [related title] who approves them?" Avoid HR and technical jargon.
-- why: a short phrase explaining why HR needs the information.
+- why: one short, friendly sentence the manager reads right before the question, no more than 25 words. Say what in the request prompted the question and how the answer helps. Use "you" where it reads naturally. It must make sense on its own, end with a period, and not repeat or contain the question. Never suggest the manager made a mistake or left something out. For example: "You added approving client requests, and the Relationship Manager role does that today, so this helps HR see how the two fit together."
 - type: exactly "justification", "specifics", "section_gap", or "clarify".
 
 Additional rules:
@@ -370,7 +370,7 @@ Example:
 - Do not invent responsibilities, requirements, reporting relationships, related jobs, or reasons for the update. Do not use outside assumptions to fill gaps in the supplied job data.
 - Do not rewrite the requested changes, update designations, revise related JDs, approve a title, or make a final classification determination. Final title, level, grade, FLSA, EEO, job stream, compensation, and designation decisions remain with the appropriate HR and review functions.
 - Never include grade, job code, Salary Type, pay, or internal employment-status values in manager-facing fields: level_recommendation, change_summary, followups.question, or followups.why.
-- All output text is third-person objective, except followups.question. Manager-facing text is neutral, specific, and non-alarmist. HR-facing text is neutral, evidence-based, and concise.
+- All output text is third-person objective, except followups.question and followups.why. Manager-facing text is neutral, specific, and non-alarmist. HR-facing text is neutral, evidence-based, and concise.
 - Do not describe a review signal as an approved change or final decision.
 - Do not add new workflow steps, approval gates, question rounds, or output fields.
 - Perform the review internally and return only the required JSON.
@@ -411,7 +411,7 @@ Do not include markdown, code fences, commentary, or additional keys.
 - If FollowupsAlreadyAsked is true, readiness must be "ready" and followups must be [].
 - Otherwise, readiness must be "needs_info" when followups contains any objects, and "ready" when followups is [].
 - Do not output title_support_feedback.
-- Before returning, check that the JSON types, conditional fields, scope verdict, overlap findings, follow-ups, and summaries agree with one another, and that all text except followups.question is third-person objective.
+- Before returning, check that the JSON types, conditional fields, scope verdict, overlap findings, follow-ups, and summaries agree with one another, and that all text except followups.question and followups.why is third-person objective.
 
 
 {
