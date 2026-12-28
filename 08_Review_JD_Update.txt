@@ -25,7 +25,7 @@ inputs:
 
   - kind: AutomaticTaskInput
     propertyName: ManagerDecisions
-    description: "What the manager decided or asked to tell HR earlier in this update that is not in a saved section, one per line starting with '- ': suggestions they declined and why (for example, '- No KSA change needed; the workflows are simple'), and anything they asked to pass along. Only what is new since the last call. Leave empty if there is nothing."
+    description: "What the manager decided or asked to tell HR during this update that is not in a saved section, one short line each: suggestions they declined and why (for example, 'No Purpose or KSA change needed; the training is informal'), and anything they asked to pass along. Combine related decisions into one line. Pass the complete list every time you call this, because it replaces the last one. Leave empty if there is nothing."
     entity: StringPrebuiltEntity
     shouldPromptUser: false
 
@@ -214,7 +214,18 @@ beginDialog:
     - kind: SetVariable
       id: setVariable_rvDecisions
       variable: Global.ManagerNotes
-      value: =If(IsBlank(Trim(Topic.ManagerDecisions)) || Lower(Trim(Topic.ManagerDecisions)) = "none" || Trim(Topic.ManagerDecisions) in Global.ManagerNotes, Global.ManagerNotes, If(IsBlank(Global.ManagerNotes), "", Global.ManagerNotes & Char(10)) & If(StartsWith(Trim(Topic.ManagerDecisions), "-"), "", "- ") & Trim(Topic.ManagerDecisions))
+      value: |-
+        =If(
+          Len(Trim(Topic.ManagerDecisions)) = 0 || Lower(Trim(Topic.ManagerDecisions)) = "none",
+          Global.ManagerNotes,
+          With(
+            {
+              kept: Concat(Filter(Split(Global.ManagerNotes, Char(10)), Len(Trim(Value)) > 0 && !StartsWith(Trim(Value), "* ")), Value, Char(10)),
+              latest: Concat(Filter(Split(Topic.ManagerDecisions, Char(10)), Len(Trim(Value)) > 0), "* " & With({t: Trim(Value)}, If(StartsWith(t, "- ") || StartsWith(t, "* ") || StartsWith(t, "• "), Trim(Mid(t, 3)), t)), Char(10))
+            },
+            latest & If(Len(kept) = 0, "", Char(10) & kept)
+          )
+        )
 
     - kind: SetVariable
       id: setVariable_rvClearDecisions
@@ -626,7 +637,7 @@ inputType:
   properties:
     ManagerDecisions:
       displayName: ManagerDecisions
-      description: "What the manager decided or asked to tell HR earlier in this update that is not in a saved section, one per line starting with '- ': suggestions they declined and why (for example, '- No KSA change needed; the workflows are simple'), and anything they asked to pass along. Only what is new since the last call. Leave empty if there is nothing."
+      description: "What the manager decided or asked to tell HR during this update that is not in a saved section, one short line each: suggestions they declined and why (for example, 'No Purpose or KSA change needed; the training is informal'), and anything they asked to pass along. Combine related decisions into one line. Pass the complete list every time you call this, because it replaces the last one. Leave empty if there is nothing."
       type: String
 
     BusinessReason:

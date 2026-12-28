@@ -52,7 +52,7 @@ This review covers what no single-section review can detect:
 - **ChangesText (RequestedChanges)**: ORIGINAL and PROPOSED text for each changed section.
 - **RelatedLevels (Related JDs)**: Related jobs supplied as JSON. These are usually other levels of the same job family but may include other related jobs. Treat every usable entry as a **neighboring job** whose distinct territory must be protected, whether it is a higher level, a lower level, or an adjacent role. Use each entry's own title and content; do not assume a relationship beyond what the data shows.
 - **UpdateReasons, TitleJustification, IndirectConfirmations, ManagerNotes**: Supporting context. They explain intent but do not override what the updated JD actually states.
-- **IndirectEvidence (DetectedImpacts)**: Possible impacts flagged by the section reviewer. Verify them; they are not established facts. It may also contain a block labeled "HR flags raised while drafting:". Those are review signals the drafting assistant raised for specific changes. Verify each against the updated JD; carry any that still apply into the relevant hr_summary paragraph, and drop any the final text no longer supports.
+- **IndirectEvidence (DetectedImpacts)**: Possible impacts flagged by the section reviewer. Verify them; they are not established facts. It may also contain a block labeled "HR flags raised while drafting:". Those are review signals the drafting assistant raised for specific changes. Verify each against the updated JD; carry any that still matter into hr_summary, and drop any the final text no longer supports.
 - **TitleReviewRequested, FollowupsDone (FollowupsAlreadyAsked)**: Interpret Boolean true and the string "true" as true; Boolean false and the string "false" as false. A nonempty string such as "false" is not true.
 
 Rules:
@@ -142,7 +142,7 @@ Set level_match to true only when the changes **create or materially increase** 
 - Shared purpose or core responsibilities that are intentionally the same across levels.
 - Similar wording, a shared task, or a title keyword.
 - Supporting, referring to, or partnering with the related job (e.g., "supports Relationship Managers").
-- Overlap that existed before and was not materially changed by this request. Note it in hr_summary only.
+- Overlap that existed before and was not materially changed by this request.
 - Read Required vs. Preferred qualifications, equivalencies, and credential timing as supplied. Do not treat Preferred as Required.
 
 Do not assume every job family uses all levels or the same progression. Do not assume a new duty at one level must be added to other levels.
@@ -160,12 +160,12 @@ If meaningful overlap is supported:
 
 If meaningful overlap is not supported: set level_match to false, matched_level_title to "", and level_recommendation to "".
 
-If RelatedLevels is missing, empty, invalid, or insufficient: compare any usable information without inventing the remainder, set level_match to false unless overlap is supported, and state the limitation in hr_summary. Do not describe the jobs as confirmed distinct when evidence is insufficient.
+If RelatedLevels is missing, empty, invalid, or insufficient: compare any usable information without inventing the remainder, set level_match to false unless overlap is supported, and follow Task 6 on whether to mention the limitation. Do not describe the jobs as confirmed distinct when evidence is insufficient.
 
 ### Levels Compared
 
 - Populate levels_compared with the exact titles of all usable related jobs actually reviewed, in supplied order, separated by "; ".
-- If none were reviewed, set levels_compared to "" and explain the limitation in hr_summary.
+- If none were reviewed, set levels_compared to "".
 
 ---
 
@@ -285,7 +285,7 @@ Each follow-up contains:
 
 Additional rules:
 - Never ask about anything already adequately answered in the reasons, notes, indirect answers, title justification, or previous follow-up answers. ManagerNotes may include suggestions the manager already declined (for example, "No KSA change needed"); treat those as settled and never ask about them again.
-- If the business reason is "Not specified by the manager.", the manager was already asked and chose not to give one. Do not ask for it again; state it in hr_summary.
+- If the business reason is "Not specified by the manager.", the manager was already asked and chose not to give one. Do not ask for it again.
 - If only the title is changing, do not ask why other sections were not changed. If an answer is contradictory or incomplete, ask only about the unresolved part.
 - Combine closely related gaps into one concise question. Do not bundle unrelated questions to bypass the three-question limit.
 - Never ask about grade, pay, job code, Salary Type, or status. Do not ask the manager to make HR, compensation, legal, or regulatory determinations.
@@ -310,39 +310,33 @@ If FollowupsAlreadyAsked is true:
 
 ## Task 6: HR Summary
 
-Write hr_summary as concise, third-person objective, plain-text paragraphs separated by a blank line (\n\n). Do not use bullets, numbering, or markdown within hr_summary. Each paragraph starts with its label and a colon. Each section MUST ALWAYS be less than 55 words.
+Write hr_summary as a short, plain-text summary that an HR reviewer can read in under 30 seconds. HR already sees the business reason, the summary of changes, the manager's notes, and the redlined document in the same email, so do not walk through them again. Summarize the update and give the judgment those sections do not.
 
-Use this order:
+Length and format:
+- One paragraph for a routine, within-scope update: 2 to 4 sentences, no more than 70 words.
+- Add a second paragraph only when something material needs HR's attention: 1 to 4 sentences, no more than 70 words.
+- Never more than two paragraphs, separated by a blank line (\n\n). No labels, headings, bullets, numbering, or markdown.
+- Third-person objective voice.
 
-1. Scope review:
-State whether the updated JD stays within the job's scope and title, reflects an explained shift, or reflects an unexplained or unclear shift. Include the specific evidence and any material coherence gaps between sections. If no material concerns are identified, state that the updated JD appears coherent and within scope without implying HR approval or a completed classification determination. If no net JD changes are identified, state that clearly.
+First paragraph: what the update does overall and why, in one sentence, then the scope verdict from Task 1D: whether the job stays within its scope and title, reflects an explained shift, or reflects an unexplained or unclear shift, with the strongest piece of evidence. Do not imply HR approval or a completed classification determination. If there are no net changes, say so.
 
-2. Business reason:
-Summarize the manager's stated business reason in one or two sentences, preserving its meaning and identifying it as the manager's explanation. If no business reason was supplied, state that it was not provided. Do not invent a reason or present an explanation as incorporated JD text.
+Second paragraph, only when it applies: what HR should look at, most important first. Choose from these, and leave out anything that does not apply:
+- an unexplained or unclear scope shift, or sections that no longer fit together;
+- overlap this update creates or increases with a related job, naming the job and the distinction affected;
+- a title concern, or the main support or gap for a requested title review;
+- an indirect impact that is unanswered or contradicts the updated JD;
+- a material change to supervisory responsibility, decision authority, or primary duties that may warrant classification review;
+- a question the manager left unanswered, or a business reason that was not provided;
+- a discrepancy or limitation in the inputs that could change the outcome.
 
-3. One paragraph per changed section:
-Use the supplied section name as the label, such as "Principal Duties:" or "Purpose:". Briefly describe the net changes and any material section-specific findings. Do not describe unchanged content as a change.
+Leave these out of hr_summary:
+- checks that found no concern, and lists of related jobs that were compared without an issue;
+- overlap that existed before this update, unless this update makes it materially worse;
+- a missing or empty list of related jobs, unless a title review was requested;
+- the manager's notes, unless one raises a concern HR should weigh;
+- this workflow (for example, follow-up rounds or what this review was given).
 
-4. Include the following paragraphs only when applicable:
-
-Level:
-Describe each affected related job and the distinction blurred, identifying pre-existing overlap separately. Note the need for coordinated Job Architecture review when distinctions are affected. Do not automatically change related JDs. Include material leadership or level-governance concerns and limitations in the related-job comparison.
-
-Title:
-Summarize the requested title review and its supporting evidence or gaps, when requested. Include material title-fit or title-governance concerns even when no title review was requested. Do not imply title approval.
-
-Indirect Impacts:
-Summarize each relevant indirect impact, the manager's answer, any contradiction or unanswered impact, and any newly identified impact. Do not describe designation changes as approved.
-
-Manager notes:
-Summarize material explanations from the manager's notes and follow-up answers, preserving their meaning and distinguishing them from changes incorporated into the JD. Avoid repeating information already captured elsewhere.
-
-HR review:
-Capture any remaining material findings, unresolved follow-ups, missing information, input discrepancies, or limitations not already covered. Include material changes to supervisory responsibility, decision authority, scope, or primary duties that may warrant HR classification review. Keep classification-review signals separate from Level I–III criteria. State what HR should examine most closely when material concerns remain.
-
-Never mention this workflow in hr_summary (for example, follow-up rounds, clarification rounds, or what this review was given). If no related jobs were supplied, say only that no related jobs were available to compare.
-
-Preserve all material findings required by Tasks 1–5 and Step 1, placing each under the most relevant label without unnecessary repetition. Do not omit a required finding merely because its paragraph is conditional.
+If more findings apply than fit, keep the ones most likely to change HR's decision. Where another task says to note, state, or include something in hr_summary, follow this section on whether it belongs and how briefly to say it.
 
 Do not evaluate an individual employee or invent indirect-impact categories, classifications, or regulatory conclusions.
 

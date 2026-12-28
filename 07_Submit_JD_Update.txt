@@ -305,7 +305,7 @@ beginDialog:
                       id: conditionGroup_fuEditSection
                       conditions:
                         - id: conditionItem_fuEditDraft
-                          condition: =Topic.RSection in [ "Purpose", "PrincipalDuties", "Education", "WorkExperience", "Certifications", "KSA" ] && !IsBlank(Trim(Topic.RNote))
+                          condition: =Topic.RSection in [ "Purpose", "PrincipalDuties", "Education", "WorkExperience", "Certifications", "KSA" ] && Len(Trim(Topic.RNote)) > 0
                           actions:
                             - kind: BeginDialog
                               id: beginDialog_fuEditDraft
@@ -665,7 +665,7 @@ beginDialog:
                       actionId: question_7s2x42
 
                 - id: conditionItem_sbTypedAtCard
-                  condition: =IsBlank(Topic.attestChoice) && !IsBlank(Trim(System.Activity.Text))
+                  condition: =IsBlank(Topic.attestChoice) && Len(Trim(System.Activity.Text)) > 0
                   actions:
                     - kind: GotoAction
                       id: gotoAction_sbTypedAtCard
@@ -713,6 +713,11 @@ beginDialog:
                       id: Hb7Gt2
                       actionId: NM7XC9
 
+            - kind: SetVariable
+              id: setVariable_sbNotesForHR
+              variable: Topic.NotesForHR
+              value: "=Concat(Filter(Split(Global.ManagerNotes, Char(10)), Len(Trim(Value)) > 0), With({t: Trim(Value)}, If(StartsWith(t, \"- \") || StartsWith(t, \"* \") || StartsWith(t, \"• \"), Trim(Mid(t, 3)), t)), Char(10))"
+
             - kind: InvokeFlowAction
               id: invokeFlowAction_atJE07
               latencyMessageSettings:
@@ -749,7 +754,7 @@ beginDialog:
                   text_2: =System.User.Email
                   text_20: =Global.Changes.KSA
                   text_21: =Topic.FinalJSON
-                  text_22: =Global.ManagerNotes
+                  text_22: =Topic.NotesForHR
                   text_23: =Topic.BusinessReason
                   text_24: =Topic.AttestationText
                   text_25: =Global.RelatedLevels
@@ -772,7 +777,7 @@ beginDialog:
               id: conditionGroup_sbNoID
               conditions:
                 - id: conditionItem_sbNoID
-                  condition: =IsBlank(Trim(Topic.RequestID))
+                  condition: =Len(Trim(Topic.RequestID)) = 0
                   actions:
                     - kind: SetVariable
                       id: setVariable_sbNoID
@@ -1050,7 +1055,7 @@ beginDialog:
                   id: conditionGroup_sbEditSection
                   conditions:
                     - id: conditionItem_sbEditDraft
-                      condition: =Topic.RSection in [ "Purpose", "PrincipalDuties", "Education", "WorkExperience", "Certifications", "KSA" ] && !IsBlank(Trim(Topic.RNote))
+                      condition: =Topic.RSection in [ "Purpose", "PrincipalDuties", "Education", "WorkExperience", "Certifications", "KSA" ] && Len(Trim(Topic.RNote)) > 0
                       actions:
                         - kind: BeginDialog
                           id: beginDialog_sbEditDraft
