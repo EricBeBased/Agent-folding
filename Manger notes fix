@@ -1,0 +1,50 @@
+I need help changing one thing in a Power Automate flow. I'm not a coder, so give me click-by-click steps and the exact expressions to paste.
+
+BACKGROUND
+Managers use a Copilot Studio agent to request job description updates. The flow "Save JD Update Request" saves the request to SharePoint, builds a redlined Word document inside a scope called Build_Documents, and then runs a child flow that sends an HTML review email to HR. The flag logic is probably in that child flow. Confirm which flow it's in before changing anything.
+
+THE PROBLEM
+Manager notes are counted as a flag. A routine update whose only extra content is a manager note still goes out marked as flagged. Example from request #71:
+- Subject: "[Flagged] JD Update #71 · Client Services Lead · svc_HRConnect"
+- Hidden preview text: "svc_HRConnect · Client Services Lead · 1 items flagged for review"
+- Banner: "1 FLAGS RAISED. This Request Needs A Closer Look. Each Flag Is Explained Further Down."
+- Flag chip in the banner: "⚑ Manager notes"
+
+WHAT I WANT
+1. Manager notes never count as a flag and never appear as a chip in the flags banner.
+2. The Manager Notes section still appears in the email whenever there are notes, exactly as it does now.
+3. Every other flag keeps working as it does now.
+4. If manager notes were the only flag, the email is treated as not flagged:
+   - the subject has no "[Flagged]"
+   - the flags banner is removed
+   - the preview text doesn't mention flags
+   If the flow already has wording for requests with no flags, use it.
+5. If there are other flags, the count and chips include only those.
+
+WHERE TO LOOK
+- The email HTML has block markers: <!--BLOCK:Flags--> ... <!--/BLOCK:Flags--> and <!--BLOCK:ManagerNotes--> ... <!--/BLOCK:ManagerNotes-->. Find the steps that keep or remove each block.
+- Find where the flag list and the flag count are built, and every place that uses them: subject, preview text, banner number, chips, and any condition.
+- Check whether the Manager Notes section is shown or hidden based on the flag list. If it is, make it depend on whether the notes are empty instead, so removing the flag doesn't hide the notes.
+
+RULES
+- Don't change any flow's inputs or outputs (trigger fields, response fields, names, or types). This includes the child flow and "Save JD Update Request".
+- Don't rename existing actions or variables. If you need a new step, add one.
+- Don't change the email design, the approve and decline links, or who receives it.
+- Change as few steps as possible.
+- Don't guess at action names or expressions. Read the flow first, and ask me if something is missing.
+
+GIVE ME, IN THIS ORDER
+1. Which flow and which steps cause this, quoting the current expressions.
+2. The full list of things that currently count as flags, so I can confirm the others should stay.
+3. The fix: for each step, its name, where it is, the current expression, and the full replacement expression.
+4. How to undo it.
+
+Wait for me to confirm the list in item 2 before you treat the fix as final.
+
+TESTS IT MUST PASS
+| Case | Subject has [Flagged] | Flags banner | Manager Notes section |
+| No notes, no flags | No | Hidden | Hidden |
+| Notes only | No | Hidden | Shown |
+| One other flag, no notes | Yes | Shown, count 1 | Hidden |
+| One other flag plus notes | Yes | Shown, count 1, no "Manager notes" chip | Shown |
+| Two other flags plus notes | Yes | Shown, count 2 | Shown |
