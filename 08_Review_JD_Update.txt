@@ -453,7 +453,7 @@ beginDialog:
         binding:
           ChangesText: =Topic.ChangesText
           CurrentTitle: =Global.OriginalJD.Title
-          FollowupsDone: =If(Global.FollowupsDone, "true", "false")
+          FollowupsDone: =If(Global.FollowupsDone || Topic.TitleOnly, "true", "false")
           IndirectConfirmations: =Topic.IndirectConfirmations
           IndirectEvidence: "=With({Items: Filter(Table({F: \"People Management\", E: Global.PendingChecks.PeopleManagement}, {F: \"Sales/Non-Sales\", E: Global.PendingChecks.SalesNonSales}, {F: \"Relationship Manager\", E: Global.PendingChecks.RelationshipManager}, {F: \"NMLS Required\", E: Global.PendingChecks.NMLS}), !IsBlank(E)), DF: Trim(Global.DraftFlags)}, If(CountRows(Items) = 0, \"None\", Concat(Items, F & \": \" & E, Char(10))) & If(IsBlank(DF), \"\", Char(10) & Char(10) & \"HR flags raised while drafting:\" & Char(10) & DF))"
           ManagerNotes: =If(IsBlank(Global.ManagerNotes), "None", Global.ManagerNotes)
@@ -567,7 +567,8 @@ beginDialog:
       value: |-
         =Lower(Text(Topic.F.readiness)) = "needs_info" &&
         CountRows(Filter(Topic.Followups, !IsBlank(Q))) > 0 &&
-        Global.FollowupsDone <> true
+        Global.FollowupsDone <> true &&
+        Topic.TitleOnly <> true
 
     - kind: ConditionGroup
       id: conditionGroup_m6oh42
