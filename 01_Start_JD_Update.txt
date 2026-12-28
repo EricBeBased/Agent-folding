@@ -714,21 +714,38 @@ beginDialog:
     - kind: SetVariable
       id: setVariable_Iu2r0Q
       variable: Topic.UpdateStatus
-      value: |-
-        ="Update started for " & Global.OriginalJD.Title & ". Cards completed. " &
-        If(
-          IsBlank(Global.SelectedSections),
-          "Only a title review was requested. ",
-          "Sections selected: " & Topic.SectionList & ". Reasons: " & Global.UpdateReasons & ". No section has been shown yet. "
-        ) &
-        "Next step: call Begin First Section now, in this same turn. If the user typed a question while the cards were open, pass your one- or two-sentence answer as EarlierAnswer; otherwise leave it empty. Write no reply of your own; Begin First Section shows the intro, the section, and the first question in one message."
+      value: ="Update started. The cards are completed and the first question is already on screen. Add nothing; wait for the user."
 
     - kind: SetVariable
       id: setVariable_suLeadIn
       variable: Global.SectionLeadIn
-      value: =Topic.IntroText
+      value: =""
 
-    - kind: EndDialog
+    - kind: ConditionGroup
+      id: conditionGroup_suFirstSection
+      conditions:
+        - id: conditionItem_suFirstSection
+          condition: =!IsBlank(Global.SelectedSections)
+          actions:
+            - kind: BeginDialog
+              id: beginDialog_suFirstSection
+              input:
+                binding:
+                  LeadIn: =Topic.IntroText
+                  SectionName: =First(Split(Global.SelectedSections, ",")).Value
+
+              dialog: cr87b_JOBJARVIS.topic.ShowJDSection
+              output:
+                binding:
+                  SectionShown: Topic.SectionShown
+                  VersionShown: Topic.VersionShown
+
+      elseActions:
+        - kind: SendActivity
+          id: sendActivity_suTitleOnly
+          activity: "{Topic.IntroText}"
+
+    - kind: CancelAllDialogs
       id: iSc2yN
 
 inputType:
@@ -747,5 +764,5 @@ outputType:
   properties:
     UpdateStatus:
       displayName: UpdateStatus
-      description: "Result of starting the update. If it starts with \"Update started\", the cards are ALREADY COMPLETED: never ask for the cards again. Immediately call Begin First Section in the same turn, passing EarlierAnswer only if the user typed a question while the cards were open, and write no reply of your own before it. If it starts with \"Not started\", a message was already shown; do not add another reply."
+      description: "Result of starting the update. In every case a message was already shown: the first section and its question when the update started, or an explanation when it did not. Never ask for the cards again and do not add another reply."
       type: String
