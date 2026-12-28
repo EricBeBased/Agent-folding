@@ -35,6 +35,31 @@ beginDialog:
   id: main
   intent: {}
   actions:
+    - kind: SetVariable
+      id: setVariable_rvInitQuestion
+      variable: init:Topic.UnsavedQuestion
+      value: =""
+
+    - kind: SetVariable
+      id: setVariable_rvInitStop
+      variable: init:Topic.UnsavedStop
+      value: =""
+
+    - kind: SetVariable
+      id: setVariable_rvInitStatus
+      variable: init:Topic.UnsavedStatus
+      value: =""
+
+    - kind: SetVariable
+      id: setVariable_rvInitTitleQ
+      variable: init:Topic.TitleQuestion
+      value: =""
+
+    - kind: SetVariable
+      id: setVariable_rvInitTitleS
+      variable: init:Topic.TitleStatus
+      value: =""
+
     - kind: ConditionGroup
       id: conditionGroup_rvNoUpdate
       conditions:
@@ -50,7 +75,7 @@ beginDialog:
 
     - kind: SetVariable
       id: setVariable_rvUnsaved
-      variable: Topic.UnsavedKey
+      variable: init:Topic.UnsavedKey
       value: "=Coalesce(First(Filter(Table({K: \"Purpose\", D: Global.SectionDrafts.Purpose}, {K: \"PrincipalDuties\", D: Global.SectionDrafts.PrincipalDuties}, {K: \"Education\", D: Global.SectionDrafts.Education}, {K: \"WorkExperience\", D: Global.SectionDrafts.WorkExperience}, {K: \"Certifications\", D: Global.SectionDrafts.Certifications}, {K: \"KSA\", D: Global.SectionDrafts.KSA}), If(IsBlank(Trim(D)), false, IfError(CountRows(Table(ParseJSON(D).changes)) > 0, true)))).K, \"\")"
 
     - kind: ConditionGroup
@@ -61,7 +86,7 @@ beginDialog:
           actions:
             - kind: SetVariable
               id: setVariable_rvUnsavedName
-              variable: Topic.UnsavedName
+              variable: init:Topic.UnsavedName
               value: =Switch(Topic.UnsavedKey, "Purpose", "Purpose", "PrincipalDuties", "Principal Duties and Responsibilities", "Education", "Education Requirements", "WorkExperience", "Work Experience Requirements", "Certifications", "Certifications and Licenses", "KSA", "Knowledge, Skills and Abilities", "")
 
             - kind: Question
@@ -178,7 +203,7 @@ beginDialog:
 
     - kind: SetVariable
       id: setVariable_rvTitleOnly
-      variable: Topic.TitleOnly
+      variable: init:Topic.TitleOnly
       value: =IsBlank(Global.Changes.Purpose) && IsBlank(Global.Changes.PrincipalDuties) && IsBlank(Global.Changes.Education) && IsBlank(Global.Changes.WorkExperience) && IsBlank(Global.Changes.Certifications) && IsBlank(Global.Changes.KSA)
 
     - kind: SetVariable
@@ -242,7 +267,7 @@ beginDialog:
 
     - kind: SetVariable
       id: setVariable_rvDeclined
-      variable: Topic.ReasonDeclined
+      variable: init:Topic.ReasonDeclined
       value: =StartsWith(Lower(Trim(Topic.BusinessReason)), "not specified")
 
     - kind: ConditionGroup
@@ -315,18 +340,23 @@ beginDialog:
               variable: Global.InFinalReview
               value: =false
 
+            - kind: SetVariable
+              id: setVariable_rvTitleText
+              variable: init:Topic.TitleConcernText
+              value: =IfError(Text(ParseJSON(Global.TitleReview).manager_message), "")
+
             - kind: ConditionGroup
               id: conditionGroup_rvTitleConcerns
               conditions:
                 - id: conditionItem_rvTitleConcerns
-                  condition: =Topic.TitleStatus = "concerns" && !IsBlank(IfError(Text(ParseJSON(Global.TitleReview).manager_message), ""))
+                  condition: =Topic.TitleStatus = "concerns" && Len(Trim(Topic.TitleConcernText)) > 0
                   actions:
                     - kind: SetVariable
                       id: setVariable_rvTitleTurn
-                      variable: Topic.TitleTurn
+                      variable: init:Topic.TitleTurn
                       value: |-
                         ="**Title review: " & Global.ProposedTitle & "**" & Char(10) & Char(10) &
-                        Text(ParseJSON(Global.TitleReview).manager_message) & Char(10) & Char(10) &
+                        Topic.TitleConcernText & Char(10) & Char(10) &
                         If(IsBlank(Trim(Topic.TitleQuestion)), "Would you like to keep this title for HR review, propose a different one, or drop the title review?", Topic.TitleQuestion)
 
                     - kind: SendActivity
@@ -420,7 +450,7 @@ beginDialog:
 
     - kind: SetVariable
       id: setVariable_rvFinalClean
-      variable: Topic.FinalClean
+      variable: init:Topic.FinalClean
       value: "=With({t: Trim(Substitute(Substitute(Topic.FinalNew.text, \"```json\", \"\"), \"```\", \"\"))}, If(IsError(ParseJSON(t)), \"{}\", t))"
 
     - kind: SetVariable
