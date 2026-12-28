@@ -1,0 +1,627 @@
+kind: AdaptiveDialog
+inputs:
+  - kind: AutomaticTaskInput
+    propertyName: IndirectConfirmations
+    description: "The user's answers to the confirming questions about the fields listed in PendingCheckSummary, e.g. \"Relationship Manager: yes, manages ~40 clients.\" Use \"None\" if PendingCheckSummary was blank. Never ask the user for this directly."
+    entity: StringPrebuiltEntity
+    shouldPromptUser: false
+
+  - kind: AutomaticTaskInput
+    propertyName: ProposedTitle
+    description: Usually leave empty; Review Update Title saves the title. Only if the user gave a proposed title that was never passed to Review Update Title, the title exactly as they wrote it.
+    shouldPromptUser: false
+
+  - kind: AutomaticTaskInput
+    propertyName: TitleJustification
+    name: TitleJustification
+    description: Usually leave empty; Review Update Title saves the reason. Only if the user gave a reason the current title no longer fits that was never passed to Review Update Title, their words.
+    shouldPromptUser: false
+
+  - kind: AutomaticTaskInput
+    propertyName: BusinessReason
+    description: "The business reason the user confirmed in this conversation: why the job needs these changes, in 1 to 5 plain sentences, passed exactly as confirmed. Keep their meaning: never strengthen it or add facts. Pass short answers as given. If they say they don't know, want to skip it, or want HR to decide, pass 'Not specified'. Never the Reason for Update card choice alone, and never a reason you wrote that the user didn't confirm. If none has been given, leave it empty."
+    entity: StringPrebuiltEntity
+    shouldPromptUser: false
+
+  - kind: AutomaticTaskInput
+    propertyName: ManagerDecisions
+    description: "What the manager decided or asked to tell HR earlier in this update that is not in a saved section, one per line starting with '- ': suggestions they declined and why (for example, '- No KSA change needed; the workflows are simple'), and anything they asked to pass along. Only what is new since the last call. Leave empty if there is nothing."
+    entity: StringPrebuiltEntity
+    shouldPromptUser: false
+
+modelDescription: Builds the final review summary of the job description update and lets the user submit it to HR. Use when the user says they are done updating, are ready to submit, or wants to see a summary of their changes. Before calling, ask the confirming questions for any potential indirect impacts and confirm the business reason. If a title review is part of the update, make sure Review Update Title has run first. A title review can be the whole update. Also call it again when the manager answers a title question that came up while finishing.
+beginDialog:
+  kind: OnRecognizedIntent
+  id: main
+  intent: {}
+  actions:
+    - kind: ConditionGroup
+      id: conditionGroup_rvNoUpdate
+      conditions:
+        - id: conditionItem_rvNoUpdate
+          condition: =Global.UpdateInProgress <> true
+          actions:
+            - kind: SendActivity
+              id: sendActivity_rvNoUpdate
+              activity: There's no job description update in progress right now. Tell me which job description you'd like to update, and I'll pull it up.
+
+            - kind: CancelAllDialogs
+              id: cancelAllDialogs_rvNoUpdate
+
+    - kind: SetVariable
+      id: setVariable_rvUnsaved
+      variable: Topic.UnsavedKey
+      value: "=Coalesce(First(Filter(Table({K: \"Purpose\", D: Global.SectionDrafts.Purpose}, {K: \"PrincipalDuties\", D: Global.SectionDrafts.PrincipalDuties}, {K: \"Education\", D: Global.SectionDrafts.Education}, {K: \"WorkExperience\", D: Global.SectionDrafts.WorkExperience}, {K: \"Certifications\", D: Global.SectionDrafts.Certifications}, {K: \"KSA\", D: Global.SectionDrafts.KSA}), If(IsBlank(Trim(D)), false, IfError(CountRows(Table(ParseJSON(D).changes)) > 0, true)))).K, \"\")"
+
+    - kind: ConditionGroup
+      id: conditionGroup_rvUnsaved
+      conditions:
+        - id: conditionItem_rvUnsaved
+          condition: =!IsBlank(Topic.UnsavedKey)
+          actions:
+            - kind: SetVariable
+              id: setVariable_rvUnsavedName
+              variable: Topic.UnsavedName
+              value: =Switch(Topic.UnsavedKey, "Purpose", "Purpose", "PrincipalDuties", "Principal Duties and Responsibilities", "Education", "Education Requirements", "WorkExperience", "Work Experience Requirements", "Certifications", "Certifications and Licenses", "KSA", "Knowledge, Skills and Abilities", "")
+
+            - kind: Question
+              id: question_rvUnsaved
+              interruptionPolicy:
+                allowInterruption: false
+
+              repeatCount: 0
+              alwaysPrompt: true
+              variable: init:Topic.IncludeDraft
+              prompt: "Your draft for **{Topic.UnsavedName}** isn't saved yet. Should I include it? (**yes** to save it, **no** to leave it out)"
+              defaultValue: =Blank()
+              entity: BooleanPrebuiltEntity
+
+            - kind: ConditionGroup
+              id: conditionGroup_rvUnsavedAnswer
+              conditions:
+                - id: conditionItem_rvUnsavedOther
+                  condition: =IsBlank(Topic.IncludeDraft)
+                  actions:
+                    - kind: BeginDialog
+                      id: beginDialog_rvUnsavedRevise
+                      input:
+                        binding:
+                          RevisionRequest: =System.Activity.Text
+                          SectionName: =Topic.UnsavedKey
+
+                      dialog: cr87b_JOBJARVIS.topic.DraftSectionChange
+                      output:
+                        binding:
+                          DraftQuestion: Topic.UnsavedQuestion
+
+                    - kind: SendActivity
+                      id: sendActivity_rvUnsavedDetail
+                      activity: "{If(IsBlank(Trim(Topic.UnsavedQuestion)), \"What would you like to change in that draft?\", Topic.UnsavedQuestion)}"
+
+                    - kind: CancelAllDialogs
+                      id: cancelAllDialogs_rvUnsavedDetail
+
+                - id: conditionItem_rvUnsavedYes
+                  condition: =Topic.IncludeDraft = true
+                  actions:
+                    - kind: BeginDialog
+                      id: beginDialog_rvUnsavedSave
+                      input:
+                        binding:
+                          SectionName: =Topic.UnsavedKey
+
+                      dialog: cr87b_JOBJARVIS.topic.SaveSectionChange
+                      output:
+                        binding:
+                          HardStopMessage: Topic.UnsavedStop
+                          SaveStatus: Topic.UnsavedStatus
+
+                    - kind: ConditionGroup
+                      id: conditionGroup_rvUnsavedBlocked
+                      conditions:
+                        - id: conditionItem_rvUnsavedBlocked
+                          condition: =Topic.UnsavedStatus = "Blocked"
+                          actions:
+                            - kind: SendActivity
+                              id: sendActivity_rvUnsavedBlocked
+                              activity: "I couldn't save that draft. {Topic.UnsavedStop} Evelyn Martinez can help if you have questions. Would you like me to revise the draft without that part?"
+
+                            - kind: CancelAllDialogs
+                              id: cancelAllDialogs_rvUnsavedBlocked
+
+            - kind: SetVariable
+              id: setVariable_rvUnsavedClear
+              variable: Global.SectionDrafts
+              value: "={Purpose: If(Topic.UnsavedKey = \"Purpose\", \"\", Global.SectionDrafts.Purpose), PrincipalDuties: If(Topic.UnsavedKey = \"PrincipalDuties\", \"\", Global.SectionDrafts.PrincipalDuties), Education: If(Topic.UnsavedKey = \"Education\", \"\", Global.SectionDrafts.Education), WorkExperience: If(Topic.UnsavedKey = \"WorkExperience\", \"\", Global.SectionDrafts.WorkExperience), Certifications: If(Topic.UnsavedKey = \"Certifications\", \"\", Global.SectionDrafts.Certifications), KSA: If(Topic.UnsavedKey = \"KSA\", \"\", Global.SectionDrafts.KSA)}"
+
+            - kind: SetVariable
+              id: setVariable_rvUnsavedClearReq
+              variable: Global.SectionRequests
+              value: "={Purpose: If(Topic.UnsavedKey = \"Purpose\", \"\", Global.SectionRequests.Purpose), PrincipalDuties: If(Topic.UnsavedKey = \"PrincipalDuties\", \"\", Global.SectionRequests.PrincipalDuties), Education: If(Topic.UnsavedKey = \"Education\", \"\", Global.SectionRequests.Education), WorkExperience: If(Topic.UnsavedKey = \"WorkExperience\", \"\", Global.SectionRequests.WorkExperience), Certifications: If(Topic.UnsavedKey = \"Certifications\", \"\", Global.SectionRequests.Certifications), KSA: If(Topic.UnsavedKey = \"KSA\", \"\", Global.SectionRequests.KSA)}"
+
+            - kind: GotoAction
+              id: gotoAction_rvUnsavedNext
+              actionId: setVariable_rvUnsaved
+
+    - kind: ConditionGroup
+      id: conditionGroup_ciAOzJ
+      conditions:
+        - id: conditionItem_F6jx2O
+          condition: =IsBlank(Global.Changes.Purpose) && IsBlank(Global.Changes.PrincipalDuties) && IsBlank(Global.Changes.Education) && IsBlank(Global.Changes.WorkExperience) && IsBlank(Global.Changes.Certifications) && IsBlank(Global.Changes.KSA) && Global.TitleReviewRequested <> true
+          actions:
+            - kind: SendActivity
+              id: sendActivity_zm7v5B
+              activity: There aren't any saved changes yet, so there's nothing to submit. Which section would you like to start with?
+
+            - kind: CancelAllDialogs
+              id: cancelAllDialogs_rvNoChanges
+
+    - kind: SetVariable
+      id: setVariable_rvSaveTitle
+      variable: Global.ProposedTitle
+      value: =If(IsBlank(Trim(Topic.ProposedTitle)) || Upper(Trim(Topic.ProposedTitle)) = "N/A", Global.ProposedTitle, Trim(Topic.ProposedTitle))
+
+    - kind: SetVariable
+      id: setVariable_rvSaveJust
+      variable: Global.TitleJustification
+      value: =If(IsBlank(Trim(Topic.TitleJustification)) || Upper(Trim(Topic.TitleJustification)) = "N/A", Global.TitleJustification, Trim(Topic.TitleJustification))
+
+    - kind: SetVariable
+      id: setVariable_rvClearTitleIn
+      variable: Topic.ProposedTitle
+      value: =""
+
+    - kind: SetVariable
+      id: setVariable_rvClearJustIn
+      variable: Topic.TitleJustification
+      value: =""
+
+    - kind: SetVariable
+      id: setVariable_rvTitleOnly
+      variable: Topic.TitleOnly
+      value: =IsBlank(Global.Changes.Purpose) && IsBlank(Global.Changes.PrincipalDuties) && IsBlank(Global.Changes.Education) && IsBlank(Global.Changes.WorkExperience) && IsBlank(Global.Changes.Certifications) && IsBlank(Global.Changes.KSA)
+
+    - kind: SetVariable
+      id: setVariable_rvReasonCarry
+      variable: Topic.BusinessReason
+      value: =Coalesce(Trim(Topic.BusinessReason), Trim(Global.BusinessReason), If(Topic.TitleOnly, Trim(Global.TitleJustification), ""))
+
+    - kind: SetVariable
+      id: setVariable_rvDecisions
+      variable: Global.ManagerNotes
+      value: =If(IsBlank(Trim(Topic.ManagerDecisions)) || Lower(Trim(Topic.ManagerDecisions)) = "none" || Trim(Topic.ManagerDecisions) in Global.ManagerNotes, Global.ManagerNotes, If(IsBlank(Global.ManagerNotes), "", Global.ManagerNotes & Char(10)) & If(StartsWith(Trim(Topic.ManagerDecisions), "-"), "", "- ") & Trim(Topic.ManagerDecisions))
+
+    - kind: SetVariable
+      id: setVariable_rvClearDecisions
+      variable: Topic.ManagerDecisions
+      value: =""
+
+    - kind: SetVariable
+      id: setVariable_rvEarlyReason
+      variable: Global.BusinessReason
+      value: =Coalesce(Trim(Topic.BusinessReason), Global.BusinessReason)
+
+    - kind: ConditionGroup
+      id: conditionGroup_rvTitleMissing
+      conditions:
+        - id: conditionItem_rvTitleMissing
+          condition: =Global.TitleReviewRequested = true && (Len(Trim(Global.ProposedTitle)) = 0 || Len(Trim(Global.TitleJustification)) = 0)
+          actions:
+            - kind: SetVariable
+              id: setVariable_rvTitleAsk
+              variable: Topic.TitleAsk
+              value: |-
+                =If(
+                  IsBlank(Trim(Global.ProposedTitle)),
+                  "You asked for a title review. Before I put the summary together: what title would you propose, and why doesn't **" & Global.OriginalJD.Title & "** fit the role anymore? If you'd rather skip the title review, just say so.",
+                  "One more thing for the title review: why doesn't **" & Global.OriginalJD.Title & "** fit the role anymore? A sentence or two on what changed in the work is enough, or tell me to drop the title review."
+                )
+
+            - kind: SendActivity
+              id: sendActivity_rvTitleAsk
+              activity: "{Topic.TitleAsk}"
+
+            - kind: CancelAllDialogs
+              id: cancelAllDialogs_rvTitleAsk
+
+
+    - kind: SetVariable
+      id: setVariable_rvKeepIndirect
+      variable: Global.IndirectConfirmations
+      value: =If(IsBlank(Trim(Topic.IndirectConfirmations)) || Lower(Trim(Topic.IndirectConfirmations)) = "none", If(IsBlank(Trim(Global.IndirectConfirmations)), Topic.IndirectConfirmations, Global.IndirectConfirmations), Topic.IndirectConfirmations)
+
+    - kind: SetVariable
+      id: setVariable_rvUseIndirect
+      variable: Topic.IndirectConfirmations
+      value: =If(IsBlank(Trim(Global.IndirectConfirmations)), "None", Global.IndirectConfirmations)
+
+    - kind: SetVariable
+      id: setVariable_kFwdM2
+      variable: Topic.ReasonWords
+      value: =CountRows(Filter(Split(Trim(Topic.BusinessReason), " "), !IsBlank(Trim(Value))))
+
+    - kind: SetVariable
+      id: setVariable_rvDeclined
+      variable: Topic.ReasonDeclined
+      value: =StartsWith(Lower(Trim(Topic.BusinessReason)), "not specified")
+
+    - kind: ConditionGroup
+      id: conditionGroup_qP8dHD
+      conditions:
+        - id: conditionItem_yeeTC8
+          condition: =Topic.ReasonWords < 6 && !Topic.ReasonDeclined && Coalesce(Global.ReasonAsks, 0) < 2
+          actions:
+            - kind: SetVariable
+              id: setVariable_rvReasonAsksUp
+              variable: Global.ReasonAsks
+              value: =Coalesce(Global.ReasonAsks, 0) + 1
+
+            - kind: SetVariable
+              id: setVariable_rvReasonAsk
+              variable: Topic.ReasonAsk
+              value: "=If(Global.ReasonAsks <= 1, \"Before I send this for review, HR needs the business reason behind these changes. You picked **\" & Global.UpdateReasons & \"**. In a sentence or two, what's driving the update? For example: new responsibilities, a team change, or growth in the role's scope.\", \"Just a little more detail for HR: what changed in the work, and is the change ongoing? For example: \" & Char(34) & \"Wire volume doubled after the merger, and the role now handles exceptions permanently.\" & Char(34))"
+
+            - kind: SendActivity
+              id: sendActivity_wKB3HV
+              activity: "{Topic.ReasonAsk}"
+
+            - kind: CancelAllDialogs
+              id: cancelAllDialogs_rvNoReason
+
+    - kind: ConditionGroup
+      id: conditionGroup_rvShortReason
+      conditions:
+        - id: conditionItem_rvShortReason
+          condition: =Topic.ReasonDeclined || Topic.ReasonWords < 6
+          actions:
+            - kind: SetVariable
+              id: setVariable_rvShortReason
+              variable: Topic.BusinessReason
+              value: =If(Topic.ReasonDeclined || IsBlank(Trim(Topic.BusinessReason)), "Not specified by the manager.", Topic.BusinessReason)
+
+    - kind: SetVariable
+      id: setVariable_rvSaveReason
+      variable: Global.BusinessReason
+      value: =Topic.BusinessReason
+
+    - kind: SendActivity
+      id: sendActivity_rvWorking
+      activity: One moment while I pull your summary together.
+
+    - kind: ConditionGroup
+      id: conditionGroup_rvTitleStale
+      conditions:
+        - id: conditionItem_rvTitleStale
+          condition: =Global.TitleReviewRequested && (IsBlank(Global.TitleReview) || Global.TitleReviewSnapshot <> JSON(Global.Changes) & "|" & Global.ProposedTitle & "|" & Global.TitleJustification)
+          actions:
+            - kind: SetVariable
+              id: setVariable_rvFinalOn
+              variable: Global.InFinalReview
+              value: =true
+
+            - kind: BeginDialog
+              id: beginDialog_rvTitleReview
+              input: {}
+              dialog: cr87b_JOBJARVIS.topic.ReviewUpdateTitle
+              output:
+                binding:
+                  TitleAdded: Topic.TitleAdded
+                  TitleQuestion: Topic.TitleQuestion
+                  TitleReviewJSON: Topic.TitleReviewJSON
+                  TitleStatus: Topic.TitleStatus
+
+            - kind: SetVariable
+              id: setVariable_rvFinalOff
+              variable: Global.InFinalReview
+              value: =false
+
+            - kind: ConditionGroup
+              id: conditionGroup_rvTitleConcerns
+              conditions:
+                - id: conditionItem_rvTitleConcerns
+                  condition: =Topic.TitleStatus = "concerns" && !IsBlank(IfError(Text(ParseJSON(Global.TitleReview).manager_message), ""))
+                  actions:
+                    - kind: SetVariable
+                      id: setVariable_rvTitleTurn
+                      variable: Topic.TitleTurn
+                      value: |-
+                        ="**Title review: " & Global.ProposedTitle & "**" & Char(10) & Char(10) &
+                        Text(ParseJSON(Global.TitleReview).manager_message) & Char(10) & Char(10) &
+                        If(IsBlank(Trim(Topic.TitleQuestion)), "Would you like to keep this title for HR review, propose a different one, or drop the title review?", Topic.TitleQuestion)
+
+                    - kind: SendActivity
+                      id: sendActivity_rvTitleTurn
+                      activity: "{Topic.TitleTurn}"
+
+                    - kind: CancelAllDialogs
+                      id: cancelAllDialogs_rvTitleTurn
+
+    - kind: SetVariable
+      id: setVariable_I9WFKq
+      variable: Topic.ChangesText
+      value: |-
+        =If(Topic.TitleOnly,
+          "### Job Title" & Char(10) & "ORIGINAL:" & Char(10) & Global.OriginalJD.Title & Char(10) & "PROPOSED:" & Char(10) & Global.ProposedTitle,
+          "") &
+        Concat(
+          Filter(
+            Table(
+              {K: "Purpose", S: "Purpose", O: Global.OriginalJD.Purpose, N: Global.Changes.Purpose},
+              {K: "PrincipalDuties", S: "Principal Duties", O: Global.OriginalJD.PrincipalDuties, N: Global.Changes.PrincipalDuties},
+              {K: "Education", S: "Education", O: Global.OriginalJD.Education, N: Global.Changes.Education},
+              {K: "WorkExperience", S: "Work Experience", O: Global.OriginalJD.WorkExperience, N: Global.Changes.WorkExperience},
+              {K: "Certifications", S: "Certifications", O: Global.OriginalJD.Certifications, N: Global.Changes.Certifications},
+              {K: "KSA", S: "KSAs", O: Global.OriginalJD.KSA, N: Global.Changes.KSA}
+            ),
+            !IsBlank(N)
+          ),
+          "### " & S & If(K in Global.AddedSections, " (added during update)", "") & Char(10) &
+          "ORIGINAL:" & Char(10) & O & Char(10) &
+          "PROPOSED:" & Char(10) & N,
+          Char(10) & Char(10)
+        )
+
+    - kind: SetVariable
+      id: setVariable_xrXw2V
+      variable: Topic.SectionsChanged
+      value: |-
+        =If(Topic.TitleOnly, "Title", "") &
+        Concat(
+          Filter(
+            Table(
+              {D: "Purpose", N: Global.Changes.Purpose},
+              {D: "Principal Duties", N: Global.Changes.PrincipalDuties},
+              {D: "Education", N: Global.Changes.Education},
+              {D: "Work Experience", N: Global.Changes.WorkExperience},
+              {D: "Certifications", N: Global.Changes.Certifications},
+              {D: "KSAs", N: Global.Changes.KSA}
+            ),
+            !IsBlank(N)
+          ),
+          D, ", "
+        )
+
+    - kind: SetVariable
+      id: setVariable_rvFuCap
+      variable: Global.FollowupsDone
+      value: =Global.FollowupsDone = true || Coalesce(Global.FollowupRounds, 0) >= 2
+
+    - kind: InvokeAIBuilderModelAction
+      id: invokeAIBuilderModelAction_xhhPtt
+      input:
+        binding:
+          ChangesText: =Topic.ChangesText
+          CurrentTitle: =Global.OriginalJD.Title
+          FollowupsDone: =If(Global.FollowupsDone, "true", "false")
+          IndirectConfirmations: =Topic.IndirectConfirmations
+          IndirectEvidence: "=With({Items: Filter(Table({F: \"People Management\", E: Global.PendingChecks.PeopleManagement}, {F: \"Sales/Non-Sales\", E: Global.PendingChecks.SalesNonSales}, {F: \"Relationship Manager\", E: Global.PendingChecks.RelationshipManager}, {F: \"NMLS Required\", E: Global.PendingChecks.NMLS}), !IsBlank(E)), DF: Trim(Global.DraftFlags)}, If(CountRows(Items) = 0, \"None\", Concat(Items, F & \": \" & E, Char(10))) & If(IsBlank(DF), \"\", Char(10) & Char(10) & \"HR flags raised while drafting:\" & Char(10) & DF))"
+          ManagerNotes: =If(IsBlank(Global.ManagerNotes), "None", Global.ManagerNotes)
+          OriginalJD: =Global.OriginalJDText
+          ProposedTitle: =If(Global.TitleReviewRequested, Global.ProposedTitle, "N/A")
+          RelatedLevels: =Global.RelatedLevels
+          TitleJustification: =If(Global.TitleReviewRequested, Global.TitleJustification, "N/A")
+          TitleReviewRequested: =Text(Global.TitleReviewRequested)
+          UpdateReasons: |-
+            =Global.UpdateReasons &
+            If(
+                IsBlank(Global.OtherReason),
+                "",
+                " (Other: " & Global.OtherReason & ")"
+            ) &
+            Char(10) &
+            "Business reason from the manager: " &
+            Topic.BusinessReason
+
+      output:
+        binding:
+          predictionOutput: Topic.FinalNew
+
+      aIModelId: 872f2a98-acbb-4b81-9b09-ff8637563641
+
+    - kind: SetVariable
+      id: setVariable_rvFinalClean
+      variable: Topic.FinalClean
+      value: "=With({t: Trim(Substitute(Substitute(Topic.FinalNew.text, \"```json\", \"\"), \"```\", \"\"))}, If(IsError(ParseJSON(t)), \"{}\", t))"
+
+    - kind: SetVariable
+      id: setVariable_JNQNtl
+      variable: Topic.F
+      value: =ParseJSON(Topic.FinalClean)
+
+    - kind: SetVariable
+      id: setVariable_rvTitleResult
+      variable: Topic.TitleResultLine
+      value: |-
+        =With(
+          {tr: IfError(Lower(Trim(Text(ParseJSON(Global.TitleReview).result))), "")},
+          If(
+            !Global.TitleReviewRequested, "",
+            tr = "consistent", " The title review found it consistent with the updated work.",
+            tr = "concerns", " The title review noted concerns that will go to HR.",
+            ""
+          )
+        )
+
+    - kind: SetVariable
+      id: setVariable_rvTitleMessage
+      variable: Topic.TitleReviewMessage
+      value: =IfError(Text(ParseJSON(Global.TitleReview).manager_message), "")
+
+    - kind: SetVariable
+      id: setVariable_bqDPys
+      variable: Topic.SummaryText
+      value: |-
+        ="**Job:** " & Global.OriginalJD.Title & Char(10) & Char(10) &
+        "**Sections changed:** " & Topic.SectionsChanged & Char(10) & Char(10) &
+        "**Reasons:** " & Global.UpdateReasons &
+          If(IsBlank(Global.OtherReason), "", " (" & Global.OtherReason & ")") & Char(10) & Char(10) &
+        "**Business reason:** " & Topic.BusinessReason & Char(10) & Char(10) &
+        If(IsBlank(Text(Topic.F.change_summary)), "",
+          "**Summary of changes:**" & Char(10) & Text(Topic.F.change_summary) & Char(10) & Char(10)) &
+        If(IsBlank(Global.HardStopLog), "",
+          "**HR decides these, so they aren't changed here:**" & Char(10) & Trim(Global.HardStopLog) & Char(10) & Char(10)) &
+        If(Global.TitleReviewRequested,
+          "**Title review:** Proposed """ & Global.ProposedTitle & """." & Topic.TitleResultLine & Char(10) & Char(10), "") &
+        If(Coalesce(Boolean(Topic.F.level_match), false), "**One thing to consider:** " & Text(Topic.F.level_recommendation), "")
+
+    - kind: SetVariable
+      id: setVariable_UzwxZJ
+      variable: Topic.ReviewContext
+      value: |-
+        ="Job: " & Global.OriginalJD.Title & Char(10) &
+        "Sections changed: " & Topic.SectionsChanged & Char(10) &
+        "Reasons: " & Global.UpdateReasons &
+          If(IsBlank(Global.OtherReason), "", " (" & Global.OtherReason & ")") & Char(10) &
+          "Business reason: " & Topic.BusinessReason & Char(10) &
+        "Change summary:" & Char(10) & Text(Topic.F.change_summary) & Char(10) &
+        "Indirect impacts confirmed by the manager: " &
+          If(IsBlank(Topic.IndirectConfirmations), "None", Topic.IndirectConfirmations) & Char(10) &
+        "Requests that can't be changed here (HR decides these): " &
+          If(IsBlank(Global.HardStopLog), "None", Global.HardStopLog) & Char(10) &
+        "Level overlap: " &
+          If(Coalesce(Boolean(Topic.F.level_match), false),
+            Text(Topic.F.matched_level_title) & ". " & Text(Topic.F.level_recommendation),
+            "None found") & Char(10) &
+        "Title review: " &
+          If(Global.TitleReviewRequested,
+            "Requested. Proposed title: " & Global.ProposedTitle & ". Reason: " & Global.TitleJustification & ". Result shown to the manager: " & Topic.TitleReviewMessage,
+            "Not requested")
+
+    - kind: SetVariable
+      id: setVariable_7ltU0O
+      variable: Topic.Followups
+      value: |-
+        =ForAll(
+          Table(Topic.F.followups),
+          {
+            Q: Text(ThisRecord.Value.question),
+            Why: Text(ThisRecord.Value.why),
+            Type: Text(ThisRecord.Value.type)
+          }
+        )
+
+    - kind: SetVariable
+      id: setVariable_cXc9nr
+      variable: Topic.NeedsInfo
+      value: |-
+        =Lower(Text(Topic.F.readiness)) = "needs_info" &&
+        CountRows(Filter(Topic.Followups, !IsBlank(Q))) > 0 &&
+        Global.FollowupsDone <> true
+
+    - kind: ConditionGroup
+      id: conditionGroup_m6oh42
+      conditions:
+        - id: conditionItem_3qvqij
+          condition: =Topic.NeedsInfo = true
+          actions:
+            - kind: SetVariable
+              id: setVariable_HBCe60
+              variable: Global.FollowupRounds
+              value: =Coalesce(Global.FollowupRounds, 0) + 1
+
+            - kind: SetVariable
+              id: setVariable_rvFUJSON
+              variable: Topic.FUJSON
+              value: "=JSON(ForAll(Filter(Topic.Followups, !IsBlank(Q)), {question: Q, why: Why}))"
+
+            - kind: BeginDialog
+              id: beginDialog_rvFollowups
+              input:
+                binding:
+                  BusinessReason: =Topic.BusinessReason
+                  ChangesText: =Topic.ChangesText
+                  FinalJSON: =Topic.FinalClean
+                  FollowupsJSON: =Topic.FUJSON
+                  IndirectConfirmations: =Topic.IndirectConfirmations
+                  ProposedTitle: =Global.ProposedTitle
+                  ReviewContext: =Topic.ReviewContext
+                  SectionsChanged: =Topic.SectionsChanged
+                  TitleJustification: =Global.TitleJustification
+
+              dialog: cr87b_JOBJARVIS.topic.SubmitJDUpdate
+              output:
+                binding:
+                  SubmitStatus: Topic.SubmitStatus
+
+            - kind: GotoAction
+              id: gotoAction_rvAfterFollowups
+              actionId: conditionGroup_rvStatus
+
+    - kind: BeginDialog
+      id: 2y9vTT
+      input:
+        binding:
+          BusinessReason: =Topic.BusinessReason
+          ChangesText: =Topic.ChangesText
+          FinalJSON: =Topic.FinalClean
+          FollowupsJSON: =""
+          IndirectConfirmations: =Topic.IndirectConfirmations
+          ProposedTitle: =Global.ProposedTitle
+          ReviewContext: =Topic.ReviewContext
+          SectionsChanged: =Topic.SectionsChanged
+          SummaryText: =Topic.SummaryText
+          TitleJustification: =Global.TitleJustification
+
+      dialog: cr87b_JOBJARVIS.topic.SubmitJDUpdate
+      output:
+        binding:
+          SubmitStatus: Topic.SubmitStatus
+
+    - kind: ConditionGroup
+      id: conditionGroup_rvStatus
+      conditions:
+        - id: conditionItem_rvReasonChanged
+          condition: =Topic.SubmitStatus = "ReasonChanged"
+          actions:
+            - kind: SetVariable
+              id: setVariable_rvNewReason
+              variable: Topic.BusinessReason
+              value: =Global.BusinessReason
+
+            - kind: GotoAction
+              id: gotoAction_rvRerunReason
+              actionId: conditionGroup_ciAOzJ
+
+        - id: conditionItem_rvRerun
+          condition: =Topic.SubmitStatus = "FollowupsAnswered" || Topic.SubmitStatus = "TitleRemoved" || Topic.SubmitStatus = "TitleChanged"
+          actions:
+            - kind: GotoAction
+              id: gotoAction_rvRerun
+              actionId: conditionGroup_ciAOzJ
+
+    - kind: CancelAllDialogs
+      id: cancelAllDialogs_rvDone
+
+inputType:
+  properties:
+    ManagerDecisions:
+      displayName: ManagerDecisions
+      description: "What the manager decided or asked to tell HR earlier in this update that is not in a saved section, one per line starting with '- ': suggestions they declined and why (for example, '- No KSA change needed; the workflows are simple'), and anything they asked to pass along. Only what is new since the last call. Leave empty if there is nothing."
+      type: String
+
+    BusinessReason:
+      displayName: BusinessReason
+      description: "The business reason the user confirmed in this conversation: why the job needs these changes, in 1 to 5 plain sentences, passed exactly as confirmed. Keep their meaning: never strengthen it or add facts. Pass short answers as given. If they say they don't know, want to skip it, or want HR to decide, pass 'Not specified'. Never the Reason for Update card choice alone, and never a reason you wrote that the user didn't confirm. If none has been given, leave it empty."
+      type: String
+
+    IndirectConfirmations:
+      displayName: IndirectConfirmations
+      description: "The user's answers to the confirming questions about the fields listed in PendingCheckSummary, e.g. \"Relationship Manager: yes, manages ~40 clients.\" Use \"None\" if PendingCheckSummary was blank. Never ask the user for this directly."
+      type: String
+
+    ProposedTitle:
+      displayName: ProposedTitle
+      description: Usually leave empty; Review Update Title saves the title. Only if the user gave a proposed title that was never passed to Review Update Title, the title exactly as they wrote it.
+      type: String
+
+    TitleJustification:
+      displayName: TitleJustification
+      description: Usually leave empty; Review Update Title saves the reason. Only if the user gave a reason the current title no longer fits that was never passed to Review Update Title, their words.
+      type: String
+
+outputType:
+  properties:
+    SubmitStatus:
+      displayName: SubmitStatus
+      description: "\"Submitted\": the confirmation and reference number were ALREADY shown in this turn; add nothing more in this turn. Reply normally to the user's next message. \"Editing\": the manager wants more changes and a message was already shown; help with the change they describe. \"Paused\": the update is still saved and a message was already shown; add nothing and help with whatever they ask next. When they say they are ready to submit, call Review JD Update again. Anything else: a message was already shown; add nothing."
+      type: String

@@ -1,0 +1,93 @@
+kind: AdaptiveDialog
+inputs:
+  - kind: AutomaticTaskInput
+    propertyName: EarlierAnswer
+    description: "Only if the user typed a question while the starting cards were open: your answer to it, in one or two plain sentences written for the manager (ground job description questions in the JD Agent Playbook and JD_Update_Quality_Guide.md). Leave empty if the user asked nothing."
+    entity: StringPrebuiltEntity
+    shouldPromptUser: false
+
+modelDescription: Shows the first section of a job description update. Call it only immediately after Start JD Update returns a status that starts with "Update started", in the same turn, and only once. Pass EarlierAnswer only if the user typed a question while the cards were open.
+beginDialog:
+  kind: OnRecognizedIntent
+  id: main
+  intent: {}
+  actions:
+    - kind: ConditionGroup
+      id: conditionGroup_bfNoUpdate
+      conditions:
+        - id: conditionItem_bfNoUpdate
+          condition: =Global.UpdateInProgress <> true
+          actions:
+            - kind: SetVariable
+              id: setVariable_bfStatusNone
+              variable: Topic.FirstSectionStatus
+              value: ="No update in progress. Do not show any section."
+
+            - kind: EndDialog
+              id: endDialog_bfNoUpdate
+
+    - kind: SetVariable
+      id: setVariable_bfIntro
+      variable: Topic.Intro
+      value: =Global.SectionLeadIn
+
+    - kind: SetVariable
+      id: setVariable_bfClearLeadIn
+      variable: Global.SectionLeadIn
+      value: =""
+
+    - kind: SetVariable
+      id: setVariable_bfEarlier
+      variable: Topic.EarlierLine
+      value: =If(IsBlank(Trim(Topic.EarlierAnswer)), "", "**About your earlier question:** " & Trim(Topic.EarlierAnswer))
+
+    - kind: ConditionGroup
+      id: conditionGroup_bfShow
+      conditions:
+        - id: conditionItem_bfShow
+          condition: =!IsBlank(Global.SelectedSections)
+          actions:
+            - kind: BeginDialog
+              id: beginDialog_bfShow
+              input:
+                binding:
+                  LeadIn: =Topic.Intro & If(IsBlank(Topic.EarlierLine), "", Char(10) & Char(10) & Topic.EarlierLine)
+                  SectionName: =First(Split(Global.SelectedSections, ",")).Value
+
+              dialog: cr87b_JOBJARVIS.topic.ShowJDSection
+              output:
+                binding:
+                  SectionShown: Topic.SectionShown
+                  VersionShown: Topic.VersionShown
+
+            - kind: SetVariable
+              id: setVariable_bfStatusShown
+              variable: Topic.FirstSectionStatus
+              value: ="The intro, the first section, and the question about it are already on screen in one message. Add nothing; wait for the user."
+
+      elseActions:
+        - kind: SendActivity
+          id: sendActivity_bfNoSection
+          activity: "{If(IsBlank(Topic.EarlierLine), \"\", Topic.EarlierLine & Char(10) & Char(10)) & If(IsBlank(Trim(Topic.Intro)), \"Which section would you like to update first?\", Topic.Intro)}"
+
+        - kind: SetVariable
+          id: setVariable_bfStatusNoSection
+          variable: Topic.FirstSectionStatus
+          value: ="Only a title review was requested. The question about the proposed title is already on screen. Add nothing; wait for the user. When they answer, call Review Update Title."
+
+        - kind: CancelAllDialogs
+          id: cancelAllDialogs_bfNoSection
+
+inputType:
+  properties:
+    EarlierAnswer:
+      displayName: EarlierAnswer
+      description: "Only if the user typed a question while the starting cards were open: your answer to it, in one or two plain sentences written for the manager (ground job description questions in the JD Agent Playbook and JD_Update_Quality_Guide.md). Leave empty if the user asked nothing."
+      type: String
+
+outputType:
+  properties:
+    FirstSectionStatus:
+      displayName: FirstSectionStatus
+      description: What happened. If it says the message is already on screen, send nothing and wait for the user.
+      type: String
