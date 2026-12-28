@@ -81,7 +81,7 @@ Title families:
 - Specialist: performs and understands the work; broader or more complex assignments with less guidance. Specialist does not automatically mean subject matter expert, Analyst, or management; the work controls.
 - Analyst: analyzes information and provides findings or recommendations; outputs are findings, recommendations, trend analysis, research, evaluations, and decision-support reporting.
 - If the family has no description above, skip the title family check; apply the level, tier, and scope checks only.
-- Analyst reality check: analysis must be the primary purpose. Working in Excel, preparing reports, processing data, being experienced, or being exempt does not by itself make a role an Analyst. If the work mostly does not analyze, evaluate, develop findings or recommendations, or support decisions through analysis, include this sentence word for word in manager_message: "The described responsibilities appear more consistent with an Administrator, Coordinator, or Specialist role than an Analyst role. Please review the proposed title."
+- Analyst reality check: analysis must be the primary purpose. Working in Excel, preparing reports, processing data, being experienced, or being exempt does not by itself make a role an Analyst. If the work mostly does not analyze, evaluate, develop findings or recommendations, or support decisions through analysis, raise an "Analyst reality check" concern.
 
 
 Other checks:
@@ -121,6 +121,7 @@ If changed_sections is not None, start with how the saved changes help support t
 
 Match the suggestion to the finding:
 - Supporting changes, Scope vs title, Title family, or IC level: suggest the section that would show the work, usually Principal Duties, then Purpose if the main focus of the job has changed.
+- Analyst reality check: say in one sentence that Analyst titles usually fit roles where analysis is the main purpose, such as developing findings or recommendations. Then say, kindly, that the duties today read closer to Administrator, Coordinator, or Specialist work. Suggest showing what the role analyzes and who uses the findings, only if that is a main part of the job today. For example: "Analyst titles usually fit roles where the main purpose is analysis, like developing findings or recommendations. Right now the duties read closer to Specialist work."
 - Senior/Lead individual contributor: suggest showing how the role guides work, coordinates workflow, or helps with training. Never suggest adding supervision.
 - People-leadership tier or Fewer than 2 direct reports: do not suggest adding duties. Say what the title usually means at City National in one sentence, and ask how many employees report to the role.
 - Related level: suggest showing what sets this role apart from the related job, and name that job.
@@ -129,8 +130,6 @@ Match the suggestion to the finding:
 If the work described clearly points to a different kind of role, say so kindly. Do not coach the manager to add wording just to fit the title.
 
 Never use these in manager_message or questions_for_manager: concern, issue, problem, however, unclear, not clearly established, lacks, missing, fails, unsupported, insufficient, inconsistent, "you did not", "you have proposed", "needs clarification", "the job description is unchanged".
-
-The Analyst reality check sentence is the one exception to this wording: when that check applies, include it exactly as written, then continue in the tone above.
 
 
 QUESTIONS
