@@ -19,7 +19,7 @@ inputs:
 
   - kind: AutomaticTaskInput
     propertyName: BusinessReason
-    description: "The business reason the user confirmed in this conversation: why the job needs these changes, in 1 to 5 plain sentences, passed exactly as confirmed. Keep their meaning: never strengthen it or add facts. Pass short answers as given. If they say they don't know, want to skip it, or want HR to decide, pass 'Not specified'. Never the Reason for Update card choice alone, and never a reason you wrote that the user didn't confirm. If none has been given, leave it empty."
+    description: "The business reason the user confirmed in this conversation: why the job needs these changes, in 1 to 5 plain sentences, passed exactly as confirmed. Keep their meaning: never strengthen it or add facts. Pass short answers as given. If they say they don't know, want to skip it, or want HR to decide, pass 'Not specified'. Never the Reason for Update card choice alone, and never a reason you wrote that the user didn't confirm. If the title is the only change, leave this empty unless they gave a reason beyond why the title doesn't fit. If they say the title reason also covers the other changes, pass that reason in their words. If none has been given, leave it empty."
     entity: StringPrebuiltEntity
     shouldPromptUser: false
 
@@ -29,7 +29,7 @@ inputs:
     entity: StringPrebuiltEntity
     shouldPromptUser: false
 
-modelDescription: Builds the final review summary of the job description update and lets the user submit it to HR. Use when the user says they are done updating, are ready to submit, or wants to see a summary of their changes. Before calling, ask the confirming questions for any potential indirect impacts and confirm the business reason. If a title review is part of the update, make sure Review Update Title has run first. A title review can be the whole update. Also call it again when the manager answers a title question that came up while finishing.
+modelDescription: Builds the final review summary of the job description update and lets the user submit it to HR. Use when the user says they are done updating, are ready to submit, or wants to see a summary of their changes. Before calling, ask the confirming questions for any potential indirect impacts and, if any section changed, confirm the business reason. If the title is the only change, never ask for a business reason; the reason they gave for the title already covers it. If a title review is part of the update, make sure Review Update Title has run first. A title review can be the whole update. Also call it again when the manager answers a title question that came up while finishing.
 beginDialog:
   kind: OnRecognizedIntent
   id: main
@@ -209,7 +209,18 @@ beginDialog:
     - kind: SetVariable
       id: setVariable_rvReasonCarry
       variable: Topic.BusinessReason
-      value: =Coalesce(Trim(Topic.BusinessReason), Trim(Global.BusinessReason), If(Topic.TitleOnly, Trim(Global.TitleJustification), ""))
+      value: |-
+        =If(
+          !Topic.TitleOnly && Global.TitleReviewRequested = true && Coalesce(Global.ReasonAsks, 0) > 0 && Len(Trim(Global.TitleJustification)) > 0 &&
+            Lower(Trim(Topic.BusinessReason)) in ["yes", "yes.", "yep", "yeah", "correct", "same", "same reason", "yes same reason", "yes, same reason", "yes it is", "yes, it is"],
+          Trim(Global.TitleJustification),
+          Coalesce(Trim(Topic.BusinessReason), Trim(Global.BusinessReason), If(Topic.TitleOnly, Trim(Global.TitleJustification), ""))
+        )
+
+    - kind: SetVariable
+      id: setVariable_rvReasonFromTitle
+      variable: init:Topic.ReasonFromTitle
+      value: =Topic.TitleOnly && Topic.BusinessReason = Trim(Global.TitleJustification)
 
     - kind: SetVariable
       id: setVariable_rvDecisions
@@ -235,7 +246,7 @@ beginDialog:
     - kind: SetVariable
       id: setVariable_rvEarlyReason
       variable: Global.BusinessReason
-      value: =Coalesce(Trim(Topic.BusinessReason), Global.BusinessReason)
+      value: =If(Topic.ReasonFromTitle, "", Coalesce(Trim(Topic.BusinessReason), Global.BusinessReason))
 
     - kind: ConditionGroup
       id: conditionGroup_rvTitleMissing
@@ -295,7 +306,16 @@ beginDialog:
             - kind: SetVariable
               id: setVariable_rvReasonAsk
               variable: Topic.ReasonAsk
-              value: "=If(Global.ReasonAsks <= 1, \"Before I send this for review, HR needs the business reason behind these changes. You picked **\" & Global.UpdateReasons & \"**. In a sentence or two, what's driving the update? For example: new responsibilities, a team change, or growth in the role's scope.\", \"Just a little more detail for HR: what changed in the work, and is the change ongoing? For example: \" & Char(34) & \"Wire volume doubled after the merger, and the role now handles exceptions permanently.\" & Char(34))"
+              value: |-
+                =If(
+                  Global.ReasonAsks > 1,
+                  "Just a little more detail for HR: what changed in the work, and is the change ongoing? For example: " & Char(34) & "Wire volume doubled after the merger, and the role now handles exceptions permanently." & Char(34),
+                  Topic.TitleOnly,
+                  "HR will want a little more on the title change. What's different about the work now that makes **" & Global.OriginalJD.Title & "** the wrong fit?",
+                  Global.TitleReviewRequested = true && Len(Trim(Global.TitleJustification)) > 0,
+                  "For the title, you said: " & Char(34) & Trim(Global.TitleJustification) & Char(34) & " Is that also the reason for the other changes, or is something else behind those?",
+                  "Before I send this for review, HR needs the business reason behind these changes. You picked **" & Global.UpdateReasons & "**. In a sentence or two, what's driving the update? For example: new responsibilities, a team change, or growth in the role's scope."
+                )
 
             - kind: SendActivity
               id: sendActivity_wKB3HV
@@ -318,7 +338,7 @@ beginDialog:
     - kind: SetVariable
       id: setVariable_rvSaveReason
       variable: Global.BusinessReason
-      value: =Topic.BusinessReason
+      value: =If(Topic.ReasonFromTitle, "", Topic.BusinessReason)
 
     - kind: SendActivity
       id: sendActivity_rvWorking
@@ -642,7 +662,7 @@ inputType:
 
     BusinessReason:
       displayName: BusinessReason
-      description: "The business reason the user confirmed in this conversation: why the job needs these changes, in 1 to 5 plain sentences, passed exactly as confirmed. Keep their meaning: never strengthen it or add facts. Pass short answers as given. If they say they don't know, want to skip it, or want HR to decide, pass 'Not specified'. Never the Reason for Update card choice alone, and never a reason you wrote that the user didn't confirm. If none has been given, leave it empty."
+      description: "The business reason the user confirmed in this conversation: why the job needs these changes, in 1 to 5 plain sentences, passed exactly as confirmed. Keep their meaning: never strengthen it or add facts. Pass short answers as given. If they say they don't know, want to skip it, or want HR to decide, pass 'Not specified'. Never the Reason for Update card choice alone, and never a reason you wrote that the user didn't confirm. If the title is the only change, leave this empty unless they gave a reason beyond why the title doesn't fit. If they say the title reason also covers the other changes, pass that reason in their words. If none has been given, leave it empty."
       type: String
 
     IndirectConfirmations:

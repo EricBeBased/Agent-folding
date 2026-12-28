@@ -269,6 +269,16 @@ beginDialog:
       variable: Topic.TitleMessage
       value: "=\"**Title review: \" & Global.ProposedTitle & \"**\" & Char(10) & Char(10) & If(IsBlank(Text(Topic.T.manager_message)), \"I couldn't finish the title check just now. You can keep going, and HR will still review the title.\", Text(Topic.T.manager_message))"
 
+    - kind: SetVariable
+      id: setVariable_utAddQuestion
+      variable: Topic.TitleMessage
+      value: |-
+        =If(
+          Topic.Result = "consistent" || Topic.Result = "no_title" || "you can keep" in Topic.TitleMessage,
+          Topic.TitleMessage,
+          Topic.TitleMessage & Char(10) & Char(10) & If(Len(Trim(Topic.TitleQuestion)) > 0, Topic.TitleQuestion, "Would you like to keep this title for HR to review, or propose a different one?")
+        )
+
     - kind: ConditionGroup
       id: conditionGroup_utShow
       conditions:
@@ -278,6 +288,15 @@ beginDialog:
             - kind: SendActivity
               id: sendActivity_utShow
               activity: "{Topic.TitleMessage}"
+
+            - kind: ConditionGroup
+              id: conditionGroup_utOneReply
+              conditions:
+                - id: conditionItem_utOneReply
+                  condition: =Topic.Result <> "consistent" && Topic.Result <> "no_title"
+                  actions:
+                    - kind: CancelAllDialogs
+                      id: cancelAllDialogs_utOneReply
 
     - kind: SetVariable
       id: setVariable_utStatus
