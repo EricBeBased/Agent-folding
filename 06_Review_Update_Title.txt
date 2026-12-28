@@ -18,7 +18,7 @@ inputs:
     entity: StringPrebuiltEntity
     shouldPromptUser: false
 
-modelDescription: Runs the title review during a job description update, or drops it. Call it whenever the manager proposes a new title or explains why the current title no longer fits (pass what they said), when they propose a different title, and with no inputs to re-check the title after sections change. It adds the title review to the update if needed, saves the title details, and shows the result. To drop the title review at any point, call it with RemoveReview set to Yes. Never write your own title assessment.
+modelDescription: Runs the title review during a job description update, or drops it. Call it whenever the manager proposes a new title or explains why the current title no longer fits (pass what they said), when they propose a different title, and with no inputs to re-check the title after sections change. It adds the title review to the update if needed, saves the title details, and shows the result. To drop the title review at any point, call it with RemoveReview set to Yes. If they want to support the title with updates, call Show JD Section for the section suggested, then Draft Section Change with what they describe, and call this again with no inputs once it is saved. If they want to send the title as is, move on; never ask them to justify it again. Never write your own title assessment.
 beginDialog:
   kind: OnRecognizedIntent
   id: main
@@ -274,9 +274,9 @@ beginDialog:
       variable: Topic.TitleMessage
       value: |-
         =If(
-          Topic.Result = "consistent" || Topic.Result = "no_title" || "you can keep" in Topic.TitleMessage,
+          Topic.Result = "consistent" || Topic.Result = "no_title" || "you can keep" in Topic.TitleMessage || EndsWith(Trim(Topic.TitleMessage), "?"),
           Topic.TitleMessage,
-          Topic.TitleMessage & Char(10) & Char(10) & If(Len(Trim(Topic.TitleQuestion)) > 0, Topic.TitleQuestion, "Would you like to keep this title for HR to review, or propose a different one?")
+          Topic.TitleMessage & Char(10) & Char(10) & If(Len(Trim(Topic.TitleQuestion)) > 0, Topic.TitleQuestion, "Would you like to update a section to support this title, or send it to HR as is?")
         )
 
     - kind: ConditionGroup

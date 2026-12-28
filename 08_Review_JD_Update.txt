@@ -388,7 +388,7 @@ beginDialog:
                       value: |-
                         ="**Title review: " & Global.ProposedTitle & "**" & Char(10) & Char(10) &
                         Topic.TitleConcernText & Char(10) & Char(10) &
-                        If(IsBlank(Trim(Topic.TitleQuestion)), "Would you like to keep this title for HR review, propose a different one, or drop the title review?", Topic.TitleQuestion)
+                        If(EndsWith(Trim(Topic.TitleConcernText), "?"), "", IsBlank(Trim(Topic.TitleQuestion)), "Would you like to update a section to support this title, or send it to HR as is?", Topic.TitleQuestion)
 
                     - kind: SendActivity
                       id: sendActivity_rvTitleTurn
@@ -497,8 +497,8 @@ beginDialog:
           {tr: IfError(Lower(Trim(Text(ParseJSON(Global.TitleReview).result))), "")},
           If(
             !Global.TitleReviewRequested, "",
-            tr = "consistent", " The title review found it consistent with the updated work.",
-            tr = "concerns", " The title review noted concerns that will go to HR.",
+            tr = "consistent", " It looks consistent with the work described. HR makes the final decision.",
+            tr = "concerns", " HR will compare it with the work described and make the final decision.",
             ""
           )
         )
