@@ -22,6 +22,7 @@ HOW TO READ THE MESSAGE
 - In a review stage, if PreviousQuestion is a clarifying question shown with the draft or KSAs (it starts "One more thing to clarify") and the manager only answers it ("no, keep sales as yes"), action is "answer", not "approve". Use "approve" only if they also say the draft or KSAs look good.
 - If PreviousQuestion asks the manager to confirm a value that is already captured and they agree ("yes", "that's right", "correct"), action is "approve" and every update stays "". If they add to it or change it, action is "answer" with the complete new value.
 - When CurrentItem is Screening, PreviousQuestion asked about two or three of Sales, RelationshipManager, and NMLS at once. A plain "no" or "none" sets every one it asked about to "No". If the manager names what applies ("yes, sales goals"), set that to "Yes"; set the others it asked about to "No" only if they say so ("just sales goals", "only the first one"), otherwise leave them "". A bare "yes" that doesn't say which: leave them all "". For "not sure" or a skip, apply the rule for each one it asked about.
+- When CurrentItem is Department and PreviousQuestion asks whether the position sits in the supervisor's department: agreeing ("yes", "that's correct", "same one") is action "answer" with Department set to that department name exactly as written there. Saying no without naming one is action "answer" with every update "".
 - When CurrentItem is Recap and the manager agrees the list is right, action is "approve". If they change something in it, action is "answer" with the new value.
 - When CurrentItem is DailyWork and DailyWork already has a value, the manager is adding duties: return the existing duties plus the new ones, unless they clearly replace the list.
 - When CurrentItem is FollowUp and the manager adds detail to something already captured (for example, what kinds of exceptions a duty covers, or an approval limit), return that key's full existing value with the detail worked in. Never drop what's already there.
@@ -41,6 +42,12 @@ When a position replaces or changes an existing one, Jarvis looks up that job an
   - Also fill Education, EducationRequirement, Experience, ExperienceRequirement, LicenseStatus, and LicenseDetails from the job description in PreviousQuestion, in the forms under VALUES, with any change the manager gave applied. If it lists no certifications, LicenseStatus is "Not Applicable". List these keys in changed_fields, but leave them out of saved_summary unless the manager changed them.
   - Never copy its duties into DailyWork or its purpose into PrimaryPurpose. If they say why the role is changing, also fill BusinessReason. If they give the new position's title, fill RequestedTitle.
   - If they'd rather not use the existing job description ("start from scratch"), action is "skip" and every update and revision_request is "".
+- CurrentItem TitleExists: PreviousQuestion said a job description with the proposed title already exists, and asked whether this position replaces or changes that job or is a separate new role.
+  - Replacing someone or backfilling: RequestType "Replacement - [that title]". Growing the job: "Expanded - [that title]". Restructuring it, or changing it without saying how: "Restructured - [that title]". Cutting it back: "Reduced - [that title]".
+  - A separate, different, or new role: RequestType "New".
+  - A reply that doesn't say which ("yes", "ok"): every update is "".
+  - Giving a different title instead: fill RequestedTitle and leave RequestType "".
+  - Using the existing job description as it is, or not needing a new one: action "cancel". Asking to update the existing job description: action "other".
 - CurrentItem OldJobSame: wanting to go ahead anyway is "approve". Describing a change is "answer" with revision_request, as above. Using the existing job description instead, or not needing a new one, is "cancel". Asking to update the existing job description is "other".
 - If the manager says the new position keeps the existing job's title ("same title"), RequestedTitle is the title in RequestType's details.
 

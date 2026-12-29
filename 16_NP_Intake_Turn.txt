@@ -382,6 +382,88 @@ beginDialog:
       variable: Topic.OldDetail
       value: =If(" - " in Global.NP_Intake.RequestType, Trim(Mid(Global.NP_Intake.RequestType, Find(" - ", Global.NP_Intake.RequestType) + 3)), "")
 
+    - kind: ConditionGroup
+      id: useProposedTitleAsOldJob
+      conditions:
+        - id: answeredTitleExists
+          condition: =Global.NP_CurrentItem = "TitleExists" && Len(Topic.OldDetail) = 0
+          actions:
+            - kind: SetVariable
+              id: setOldDetailFromTitle
+              variable: Topic.OldDetail
+              value: =Trim(Global.NP_Intake.RequestedTitle)
+
+    - kind: ConditionGroup
+      id: checkTitleAlreadyExists
+      conditions:
+        - id: titleExistsUnclear
+          condition: =IsBlank(Topic.FollowAsk) && Global.NP_CurrentItem = "TitleExists" && Len(Trim(Global.NP_Interp.structuredOutput.changed_fields)) = 0 && Not("TitleAgain;" in Global.NP_FollowUpsUsed)
+          actions:
+            - kind: SetVariable
+              id: repeatTitleExistsAsk
+              variable: Topic.FollowAsk
+              value: ="Is this position replacing or changing the existing " & Global.NP_Intake.RequestedTitle & " job, or is it a separate new role?"
+
+            - kind: SetVariable
+              id: repeatTitleExistsItem
+              variable: Topic.FollowItem
+              value: ="TitleExists"
+
+            - kind: SetVariable
+              id: repeatTitleExistsNote
+              variable: Topic.FollowNote
+              value: ="Their last reply didn't say which one. Ask again in fewer words."
+
+            - kind: SetVariable
+              id: markTitleAgain
+              variable: Global.NP_FollowUpsUsed
+              value: =Global.NP_FollowUpsUsed & "TitleAgain;"
+
+        - id: titleNotCheckedYet
+          condition: =IsBlank(Topic.FollowAsk) && Len(Trim(Global.NP_Intake.RequestedTitle)) > 0 && IsBlank(Global.NP_OldJobState) && Not(Topic.OldKind in ["Replacement", "Restructured", "Expanded", "Reduced"]) && Not(("TitleCheck:" & Lower(Trim(Global.NP_Intake.RequestedTitle)) & ";") in Global.NP_FollowUpsUsed)
+          actions:
+            - kind: SetVariable
+              id: markTitleChecked
+              variable: Global.NP_FollowUpsUsed
+              value: =Global.NP_FollowUpsUsed & ("TitleCheck:" & Lower(Trim(Global.NP_Intake.RequestedTitle)) & ";")
+
+            - kind: InvokeFlowAction
+              id: findSameTitle
+              input:
+                binding:
+                  text: =Global.NP_Intake.RequestedTitle
+                  text_1: ="Title"
+
+              output:
+                binding:
+                  count: Topic.SameCount
+                  matchesjson: Topic.SameMatches
+                  source: Topic.SameSource
+                  status: Topic.SameStatus
+
+              flowId: b530fe50-85d3-97f3-7419-fea8ef90322f
+
+            - kind: ConditionGroup
+              id: sameTitleResult
+              conditions:
+                - id: sameTitleFound
+                  condition: =CountRows(Filter(Table(ParseJSON(Coalesce(Topic.SameMatches, "[]"))), Lower(Trim(Text(ThisRecord.Value.jobTitle))) = Lower(Trim(Global.NP_Intake.RequestedTitle)))) > 0
+                  actions:
+                    - kind: SetVariable
+                      id: askTitleExists
+                      variable: Topic.FollowAsk
+                      value: ="There's already a **" & Global.NP_Intake.RequestedTitle & "** job description. Is this position replacing or changing that job, or is it a separate new role?"
+
+                    - kind: SetVariable
+                      id: setTitleExistsItem
+                      variable: Topic.FollowItem
+                      value: ="TitleExists"
+
+                    - kind: SetVariable
+                      id: setTitleExistsNote
+                      variable: Topic.FollowNote
+                      value: ="A job description with this exact title already exists. Say so, then ask which it is. Don't suggest which one is better, and don't ask them to change the title."
+
     - kind: SetVariable
       id: setOtherFacts
       variable: init:Topic.OtherFacts
@@ -908,6 +990,63 @@ beginDialog:
                   value: ="I couldn't load that job description, so we'll build this one from scratch." & Char(10) & Char(10)
 
     - kind: SetVariable
+      id: initSupDept
+      variable: init:Topic.SupDept
+      value: =""
+
+    - kind: SetVariable
+      id: setSupDept
+      variable: Topic.SupDept
+      value: |-
+        =If("(Department: " in Global.NP_Intake.ReportsTo,
+          With({s: Mid(Global.NP_Intake.ReportsTo, Find("(Department: ", Global.NP_Intake.ReportsTo) + 13)}, Trim(Left(s, Min(Find(";", s & ";"), Find(")", s & ")")) - 1))),
+          "")
+
+    - kind: SetVariable
+      id: setSupName
+      variable: init:Topic.SupName
+      value: =Trim(First(Split(First(Split(Global.NP_Intake.ReportsTo, " (")).Value, ",")).Value)
+
+    - kind: ConditionGroup
+      id: acceptSupervisorDepartment
+      conditions:
+        - id: sameDepartmentConfirmed
+          condition: =Global.NP_CurrentItem = "Department" && IsBlank(Global.NP_Intake.Department) && Len(Topic.SupDept) > 0 && (Global.NP_Interp.structuredOutput.action = "approve" || Lower(Trim(Global.NP_LastText)) in ["yes", "yes.", "yep", "yeah", "correct", "same", "same department"])
+          actions:
+            - kind: SetVariable
+              id: saveSameDepartment
+              variable: Global.NP_Intake
+              value: |-
+                ={
+                  RequestedTitle: Global.NP_Intake.RequestedTitle,
+                  Sales: Global.NP_Intake.Sales,
+                  RelationshipManager: Global.NP_Intake.RelationshipManager,
+                  NMLS: Global.NP_Intake.NMLS,
+                  BusinessReason: Global.NP_Intake.BusinessReason,
+                  PrimaryPurpose: Global.NP_Intake.PrimaryPurpose,
+                  DailyWork: Global.NP_Intake.DailyWork,
+                  RequestType: Global.NP_Intake.RequestType,
+                  ReportsTo: Global.NP_Intake.ReportsTo,
+                  HasDirectReports: Global.NP_Intake.HasDirectReports,
+                  DirectReportCount: Global.NP_Intake.DirectReportCount,
+                  Department: Topic.SupDept,
+                  OwnedScope: Global.NP_Intake.OwnedScope,
+                  Decisions: Global.NP_Intake.Decisions,
+                  Education: Global.NP_Intake.Education,
+                  EducationRequirement: Global.NP_Intake.EducationRequirement,
+                  Experience: Global.NP_Intake.Experience,
+                  ExperienceRequirement: Global.NP_Intake.ExperienceRequirement,
+                  LicenseStatus: Global.NP_Intake.LicenseStatus,
+                  LicenseDetails: Global.NP_Intake.LicenseDetails,
+                  ClassificationNotes: Global.NP_Intake.ClassificationNotes
+                  }
+
+            - kind: SetVariable
+              id: setExtraSavedDepartment
+              variable: Topic.ExtraSaved
+              value: =Topic.ExtraSaved & "; department = " & Topic.SupDept
+
+    - kind: SetVariable
       id: setDutyCount
       variable: init:Topic.DutyCount
       value: =CountRows(Filter(Split(Substitute(Substitute(Substitute(Global.NP_Intake.DailyWork, ";", ","), Char(10), ","), " and ", ","), ","), Not(IsBlank(Trim(Value)))))
@@ -926,7 +1065,7 @@ beginDialog:
             "BusinessReason", IsBlank(Global.NP_Intake.BusinessReason),
             "PrimaryPurpose", IsBlank(Global.NP_Intake.PrimaryPurpose),
             "DailyWork", IsBlank(Global.NP_Intake.DailyWork) || (Topic.DutyCount < 5 && Not(";DailyWork;" in Global.NP_AskedItems)),
-            "RequestType", IsBlank(Global.NP_Intake.RequestType),
+            "RequestType", false,
             "ReportsTo", IsBlank(Global.NP_Intake.ReportsTo) || Global.NP_SupervisorPending,
             "DirectReports", (IsBlank(Global.NP_Intake.HasDirectReports) && Not("Direct reports undecided:" in Global.NP_Intake.ClassificationNotes)) || (Global.NP_Intake.HasDirectReports = "Yes" && IsBlank(Global.NP_Intake.DirectReportCount) && Not(";DirectReports;" in Global.NP_AskedItems)),
             "Department", IsBlank(Global.NP_Intake.Department),
@@ -1019,6 +1158,37 @@ beginDialog:
               variable: Global.NP_FollowUpsUsed
               value: =Global.NP_FollowUpsUsed & "DutiesMore;"
 
+    - kind: ConditionGroup
+      id: askDepartmentFromSupervisor
+      conditions:
+        - id: supervisorDepartmentKnown
+          condition: =IsBlank(Topic.FollowAsk) && Topic.Next.Key = "Department" && Len(Topic.SupDept) > 0
+          actions:
+            - kind: SetVariable
+              id: setDeptAsk
+              variable: Topic.FollowAsk
+              value: =If("DeptOffered;" in Global.NP_FollowUpsUsed, "Which department will this position sit in?", "Will this position sit in the same department as " & Topic.SupName & ", " & Topic.SupDept & "?")
+
+            - kind: SetVariable
+              id: setDeptItem
+              variable: Topic.FollowItem
+              value: ="Department"
+
+            - kind: SetVariable
+              id: setDeptNote
+              variable: Topic.FollowNote
+              value: =If("DeptOffered;" in Global.NP_FollowUpsUsed, "They said it is not the supervisor's department. Ask only for the department name.", "The supervisor's department comes from the employee directory and is correct. Never ask whether it is right or where the supervisor works. Ask only whether this new position sits in that same department.")
+
+            - kind: SetVariable
+              id: markDeptOffered
+              variable: Global.NP_FollowUpsUsed
+              value: =Global.NP_FollowUpsUsed & "DeptOffered;"
+
+            - kind: SetVariable
+              id: markDeptAsked
+              variable: Global.NP_AskedItems
+              value: =Global.NP_AskedItems & "Department;"
+
     - kind: SetVariable
       id: setScreeningParts
       variable: init:Topic.ScreeningParts
@@ -1097,6 +1267,40 @@ beginDialog:
               id: markRevisited
               variable: Global.NP_SkipRevisited
               value: =Global.NP_SkipRevisited & Topic.Revisit.Key & ";"
+
+    - kind: ConditionGroup
+      id: defaultRequestType
+      conditions:
+        - id: requestTypeNeverMentioned
+          condition: =IsBlank(Topic.FollowAsk) && IsBlank(Topic.Next) && IsBlank(Global.NP_Intake.RequestType)
+          actions:
+            - kind: SetVariable
+              id: setRequestTypeNew
+              variable: Global.NP_Intake
+              value: |-
+                ={
+                  RequestedTitle: Global.NP_Intake.RequestedTitle,
+                  Sales: Global.NP_Intake.Sales,
+                  RelationshipManager: Global.NP_Intake.RelationshipManager,
+                  NMLS: Global.NP_Intake.NMLS,
+                  BusinessReason: Global.NP_Intake.BusinessReason,
+                  PrimaryPurpose: Global.NP_Intake.PrimaryPurpose,
+                  DailyWork: Global.NP_Intake.DailyWork,
+                  RequestType: "New",
+                  ReportsTo: Global.NP_Intake.ReportsTo,
+                  HasDirectReports: Global.NP_Intake.HasDirectReports,
+                  DirectReportCount: Global.NP_Intake.DirectReportCount,
+                  Department: Global.NP_Intake.Department,
+                  OwnedScope: Global.NP_Intake.OwnedScope,
+                  Decisions: Global.NP_Intake.Decisions,
+                  Education: Global.NP_Intake.Education,
+                  EducationRequirement: Global.NP_Intake.EducationRequirement,
+                  Experience: Global.NP_Intake.Experience,
+                  ExperienceRequirement: Global.NP_Intake.ExperienceRequirement,
+                  LicenseStatus: Global.NP_Intake.LicenseStatus,
+                  LicenseDetails: Global.NP_Intake.LicenseDetails,
+                  ClassificationNotes: Global.NP_Intake.ClassificationNotes
+                  }
 
     - kind: SetVariable
       id: initRecapList
