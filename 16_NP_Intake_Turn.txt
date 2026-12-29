@@ -343,6 +343,548 @@ beginDialog:
                       value: ="Make keeping the name as written an easy answer."
 
     - kind: SetVariable
+      id: initPrefix
+      variable: init:Topic.Prefix
+      value: =""
+
+    - kind: SetVariable
+      id: initDirectReply
+      variable: init:Topic.DirectReply
+      value: =""
+
+    - kind: SetVariable
+      id: initLoadCode
+      variable: init:Topic.LoadCode
+      value: =""
+
+    - kind: SetVariable
+      id: initLoadTitle
+      variable: init:Topic.LoadTitle
+      value: =""
+
+    - kind: SetVariable
+      id: setOldKind
+      variable: init:Topic.OldKind
+      value: =If(" - " in Global.NP_Intake.RequestType, Trim(Left(Global.NP_Intake.RequestType, Find(" - ", Global.NP_Intake.RequestType) - 1)), Trim(Global.NP_Intake.RequestType))
+
+    - kind: SetVariable
+      id: setOldDetail
+      variable: init:Topic.OldDetail
+      value: =If(" - " in Global.NP_Intake.RequestType, Trim(Mid(Global.NP_Intake.RequestType, Find(" - ", Global.NP_Intake.RequestType) + 3)), "")
+
+    - kind: SetVariable
+      id: setOtherFacts
+      variable: init:Topic.OtherFacts
+      value: =CountRows(Filter(Split(Global.NP_Interp.structuredOutput.changed_fields, ","), Len(Trim(Value)) > 0 && Not(Trim(Value) in ["Education", "EducationRequirement", "Experience", "ExperienceRequirement", "LicenseStatus", "LicenseDetails", "BusinessReason", "RequestedTitle", "RequestType", "ClassificationNotes"]))) > 0
+
+    - kind: ConditionGroup
+      id: checkExistingJob
+      conditions:
+        - id: isExistingJob
+          condition: =Topic.OldKind in ["Replacement", "Restructured", "Expanded", "Reduced"] && IsBlank(Topic.FollowAsk) && Not(Global.NP_OldJobState in ["None", "Changed"])
+          actions:
+            - kind: ConditionGroup
+              id: startFromExistingJob
+              conditions:
+                - id: startFromScratch
+                  condition: =Global.NP_CurrentItem = "OldJobChanges" && Global.NP_OldJobState = "Loaded" && Global.NP_Interp.structuredOutput.action = "skip"
+                  actions:
+                    - kind: SetVariable
+                      id: restoreIntake
+                      variable: Global.NP_Intake
+                      value: =Global.NP_IntakeBeforeOldJob
+
+                    - kind: SetVariable
+                      id: restoreAsked
+                      variable: Global.NP_AskedItems
+                      value: =Global.NP_AskedBeforeOldJob
+
+                    - kind: SetVariable
+                      id: clearOldDraft
+                      variable: Global.NP_OldJobDraftJSON
+                      value: =""
+
+                    - kind: SetVariable
+                      id: clearOldKSAs
+                      variable: Global.NP_OldJobKSAs
+                      value: =""
+
+                    - kind: SetVariable
+                      id: markScratch
+                      variable: Global.NP_OldJobState
+                      value: ="None"
+
+                - id: changesGiven
+                  condition: =Global.NP_CurrentItem in ["OldJobChanges", "OldJobSame"] && Global.NP_OldJobState in ["Loaded", "Same"] && Len(Trim(Global.NP_Interp.structuredOutput.revision_request)) > 0
+                  actions:
+                    - kind: SetVariable
+                      id: saveOldJobChanges
+                      variable: Global.NP_OldJobChanges
+                      value: =Trim(Global.NP_Interp.structuredOutput.revision_request)
+
+                    - kind: SetVariable
+                      id: addChangesToDuties
+                      variable: Global.NP_Intake
+                      value: |-
+                        ={
+                          RequestedTitle: Global.NP_Intake.RequestedTitle,
+                          Sales: Global.NP_Intake.Sales,
+                          RelationshipManager: Global.NP_Intake.RelationshipManager,
+                          NMLS: Global.NP_Intake.NMLS,
+                          BusinessReason: Global.NP_Intake.BusinessReason,
+                          PrimaryPurpose: Global.NP_Intake.PrimaryPurpose,
+                          DailyWork: Global.NP_Intake.DailyWork & " Changes the manager described: " & Trim(Global.NP_Interp.structuredOutput.revision_request),
+                          RequestType: Global.NP_Intake.RequestType,
+                          ReportsTo: Global.NP_Intake.ReportsTo,
+                          HasDirectReports: Global.NP_Intake.HasDirectReports,
+                          DirectReportCount: Global.NP_Intake.DirectReportCount,
+                          Department: Global.NP_Intake.Department,
+                          OwnedScope: Global.NP_Intake.OwnedScope,
+                          Decisions: Global.NP_Intake.Decisions,
+                          Education: Global.NP_Intake.Education,
+                          EducationRequirement: Global.NP_Intake.EducationRequirement,
+                          Experience: Global.NP_Intake.Experience,
+                          ExperienceRequirement: Global.NP_Intake.ExperienceRequirement,
+                          LicenseStatus: Global.NP_Intake.LicenseStatus,
+                          LicenseDetails: Global.NP_Intake.LicenseDetails,
+                          ClassificationNotes: Global.NP_Intake.ClassificationNotes
+                          }
+
+                    - kind: SetVariable
+                      id: markChanged
+                      variable: Global.NP_OldJobState
+                      value: ="Changed"
+
+                - id: nothingChanging
+                  condition: =Global.NP_CurrentItem = "OldJobChanges" && Global.NP_OldJobState = "Loaded" && Not(Topic.OtherFacts)
+                  actions:
+                    - kind: SetVariable
+                      id: markSame
+                      variable: Global.NP_OldJobState
+                      value: ="Same"
+
+                    - kind: SetVariable
+                      id: askIfStillNeeded
+                      variable: Topic.DirectReply
+                      value: ="If nothing about the work is changing, the existing **" & Global.NP_OldJobTitle & "** job description already covers this role, so you may not need a new one." & Char(10) & Char(10) & "Would you like to keep going with a new one anyway, change something, or cancel this request?"
+
+                    - kind: SetVariable
+                      id: setSameAsk
+                      variable: Topic.FollowAsk
+                      value: ="Would you like to keep going with a new one anyway, change something, or cancel this request?"
+
+                    - kind: SetVariable
+                      id: setSameItem
+                      variable: Topic.FollowItem
+                      value: ="OldJobSame"
+
+                - id: askChangesAgain
+                  condition: =Global.NP_OldJobState = "Loaded"
+                  actions:
+                    - kind: SetVariable
+                      id: repeatChangesAsk
+                      variable: Topic.FollowAsk
+                      value: ="What is changing from the existing " & Global.NP_OldJobTitle & " job description? Tell me what to add, remove, or reword."
+
+                    - kind: SetVariable
+                      id: repeatChangesItem
+                      variable: Topic.FollowItem
+                      value: ="OldJobChanges"
+
+                    - kind: SetVariable
+                      id: repeatChangesNote
+                      variable: Topic.FollowNote
+                      value: ="Its duties were already shown. If nothing is changing, they can just say so."
+
+                - id: keepGoingUnchanged
+                  condition: =Global.NP_OldJobState = "Same"
+                  actions:
+                    - kind: SetVariable
+                      id: fillReasonUnchanged
+                      variable: Global.NP_Intake
+                      value: |-
+                        ={
+                          RequestedTitle: Global.NP_Intake.RequestedTitle,
+                          Sales: Global.NP_Intake.Sales,
+                          RelationshipManager: Global.NP_Intake.RelationshipManager,
+                          NMLS: Global.NP_Intake.NMLS,
+                          BusinessReason: Coalesce(Global.NP_Intake.BusinessReason, Topic.OldKind & " of the existing " & Global.NP_OldJobTitle & " position, with no changes to the work."),
+                          PrimaryPurpose: Global.NP_Intake.PrimaryPurpose,
+                          DailyWork: Global.NP_Intake.DailyWork,
+                          RequestType: Global.NP_Intake.RequestType,
+                          ReportsTo: Global.NP_Intake.ReportsTo,
+                          HasDirectReports: Global.NP_Intake.HasDirectReports,
+                          DirectReportCount: Global.NP_Intake.DirectReportCount,
+                          Department: Global.NP_Intake.Department,
+                          OwnedScope: Global.NP_Intake.OwnedScope,
+                          Decisions: Global.NP_Intake.Decisions,
+                          Education: Global.NP_Intake.Education,
+                          EducationRequirement: Global.NP_Intake.EducationRequirement,
+                          Experience: Global.NP_Intake.Experience,
+                          ExperienceRequirement: Global.NP_Intake.ExperienceRequirement,
+                          LicenseStatus: Global.NP_Intake.LicenseStatus,
+                          LicenseDetails: Global.NP_Intake.LicenseDetails,
+                          ClassificationNotes: Global.NP_Intake.ClassificationNotes
+                          }
+
+                    - kind: SetVariable
+                      id: markReasonAsked
+                      variable: Global.NP_AskedItems
+                      value: =Global.NP_AskedItems & "BusinessReason;"
+
+                    - kind: SetVariable
+                      id: markChangedSame
+                      variable: Global.NP_OldJobState
+                      value: ="Changed"
+
+                - id: pickedFromList
+                  condition: =Global.NP_OldJobState = "Pick" && Global.NP_CurrentItem = "OldJobPick" && CountRows(Filter(Table(ParseJSON(Coalesce(Global.NP_OldJobMatches, "[]"))), Lower(Trim(Text(ThisRecord.Value.jobTitle))) = Lower(Topic.OldDetail))) > 0
+                  actions:
+                    - kind: SetVariable
+                      id: setPickedCode
+                      variable: Topic.LoadCode
+                      value: =Text(First(Filter(Table(ParseJSON(Global.NP_OldJobMatches)), Lower(Trim(Text(ThisRecord.Value.jobTitle))) = Lower(Topic.OldDetail))).Value.jobCode)
+
+                    - kind: SetVariable
+                      id: setPickedTitle
+                      variable: Topic.LoadTitle
+                      value: =Trim(Text(First(Filter(Table(ParseJSON(Global.NP_OldJobMatches)), Lower(Trim(Text(ThisRecord.Value.jobTitle))) = Lower(Topic.OldDetail))).Value.jobTitle))
+
+                - id: singleOptionConfirmed
+                  condition: =Global.NP_OldJobState = "Pick" && Global.NP_CurrentItem = "OldJobPick" && Global.NP_Interp.structuredOutput.action = "approve" && Not(" | " in Global.NP_OldJobOptions)
+                  actions:
+                    - kind: SetVariable
+                      id: setOnlyCode
+                      variable: Topic.LoadCode
+                      value: =Text(First(Table(ParseJSON(Global.NP_OldJobMatches))).Value.jobCode)
+
+                    - kind: SetVariable
+                      id: setOnlyTitle
+                      variable: Topic.LoadTitle
+                      value: =Trim(Text(First(Table(ParseJSON(Global.NP_OldJobMatches))).Value.jobTitle))
+
+                - id: noneOfTheListed
+                  condition: =Global.NP_OldJobState = "Pick" && Global.NP_CurrentItem = "OldJobPick" && Not("RequestType" in Global.NP_Interp.structuredOutput.changed_fields) && Len(Trim(Global.NP_Interp.structuredOutput.go_back_item)) = 0
+                  actions:
+                    - kind: SetVariable
+                      id: noneListedState
+                      variable: Global.NP_OldJobState
+                      value: ="None"
+
+                    - kind: SetVariable
+                      id: noneListedPrefix
+                      variable: Topic.Prefix
+                      value: ="No problem, we can build this one from scratch." & Char(10) & Char(10)
+
+                - id: searchForOldJob
+                  condition: =Len(Topic.OldDetail) > 0
+                  actions:
+                    - kind: InvokeFlowAction
+                      id: findOldJob
+                      input:
+                        binding:
+                          text: =Topic.OldDetail
+                          text_1: ="Title"
+
+                      output:
+                        binding:
+                          count: Topic.OldCount
+                          matchesjson: Topic.OldMatches
+                          source: Topic.OldSource
+                          status: Topic.OldStatus
+
+                      flowId: b530fe50-85d3-97f3-7419-fea8ef90322f
+
+                    - kind: SetVariable
+                      id: listOldJobs
+                      variable: init:Topic.OldList
+                      value: |-
+                        =ForAll(Table(ParseJSON(Coalesce(Topic.OldMatches, "[]"))),
+                          {T: Trim(Text(ThisRecord.Value.jobTitle)), C: Text(ThisRecord.Value.jobCode), S: IfError(Value(Text(ThisRecord.Value.score)), 0)}
+                        )
+
+                    - kind: SetVariable
+                      id: sureOldJobs
+                      variable: init:Topic.OldSure
+                      value: |-
+                        =With({e: Filter(Topic.OldList, Lower(T) = Lower(Topic.OldDetail))}, If(CountRows(e) > 0, e, Filter(Topic.OldList, S >= 99.9)))
+
+                    - kind: ConditionGroup
+                      id: oldJobSearchResult
+                      conditions:
+                        - id: oldJobFound
+                          condition: =CountRows(Topic.OldSure) = 1
+                          actions:
+                            - kind: SetVariable
+                              id: setFoundCode
+                              variable: Topic.LoadCode
+                              value: =First(Topic.OldSure).C
+
+                            - kind: SetVariable
+                              id: setFoundTitle
+                              variable: Topic.LoadTitle
+                              value: =First(Topic.OldSure).T
+
+                        - id: oldJobCloseMatches
+                          condition: =CountRows(Topic.OldList) > 0
+                          actions:
+                            - kind: SetVariable
+                              id: saveOldMatches
+                              variable: Global.NP_OldJobMatches
+                              value: =Topic.OldMatches
+
+                            - kind: SetVariable
+                              id: saveOldOptions
+                              variable: Global.NP_OldJobOptions
+                              value: =Concat(Topic.OldList, T, " | ")
+
+                            - kind: SetVariable
+                              id: markOldPick
+                              variable: Global.NP_OldJobState
+                              value: ="Pick"
+
+                            - kind: SetVariable
+                              id: askOldPick
+                              variable: Topic.FollowAsk
+                              value: |-
+                                =If(CountRows(Topic.OldList) = 1, "Is this the existing job you mean: " & First(Topic.OldList).T & "?", "Which of these is the existing job?")
+
+                            - kind: SetVariable
+                              id: setOldPickItem
+                              variable: Topic.FollowItem
+                              value: ="OldJobPick"
+
+                            - kind: SetVariable
+                              id: setOldPickExamples
+                              variable: Topic.FollowExamples
+                              value: =Global.NP_OldJobOptions
+
+                            - kind: SetVariable
+                              id: setOldPickNote
+                              variable: Topic.FollowNote
+                              value: ="The manager named an existing job and these are the closest matches. List every option in Examples exactly as written. They can pick one, give a different title, or say none of these."
+
+                        - id: oldJobNotFound
+                          condition: =Global.NP_CurrentItem in ["OldJob", "OldJobPick"]
+                          actions:
+                            - kind: SetVariable
+                              id: markOldNotFound
+                              variable: Global.NP_OldJobState
+                              value: ="None"
+
+                            - kind: SetVariable
+                              id: setNotFoundPrefix
+                              variable: Topic.Prefix
+                              value: ="I couldn't find a job description for **" & Topic.OldDetail & "**, so we'll build this one from scratch." & Char(10) & Char(10)
+
+                      elseActions:
+                        - kind: SetVariable
+                          id: markOldAskedAfterMiss
+                          variable: Global.NP_OldJobState
+                          value: ="Asked"
+
+                        - kind: SetVariable
+                          id: askOldAfterMiss
+                          variable: Topic.FollowAsk
+                          value: =If(Topic.OldKind = "Replacement", "What was the job title of the position this replaces? I can start from its job description.", "What is the job title of the existing position? I can start from its job description.")
+
+                        - kind: SetVariable
+                          id: setOldAfterMissItem
+                          variable: Topic.FollowItem
+                          value: ="OldJob"
+
+                - id: oldJobUnknown
+                  condition: =Global.NP_OldJobState = "Asked" && Global.NP_CurrentItem = "OldJob"
+                  actions:
+                    - kind: SetVariable
+                      id: markOldUnknown
+                      variable: Global.NP_OldJobState
+                      value: ="None"
+
+              elseActions:
+                - kind: SetVariable
+                  id: markOldAsked
+                  variable: Global.NP_OldJobState
+                  value: ="Asked"
+
+                - kind: SetVariable
+                  id: askOldJob
+                  variable: Topic.FollowAsk
+                  value: =If(Topic.OldKind = "Replacement", "What was the job title of the position this replaces? I can start from its job description.", "What is the job title of the existing position? I can start from its job description.")
+
+                - kind: SetVariable
+                  id: setOldJobItem
+                  variable: Topic.FollowItem
+                  value: ="OldJob"
+
+    - kind: ConditionGroup
+      id: loadExistingJob
+      conditions:
+        - id: hasJobToLoad
+          condition: =Len(Topic.LoadCode) > 0
+          actions:
+            - kind: InvokeFlowAction
+              id: getOldJobDetails
+              input:
+                binding:
+                  text: =Topic.LoadCode
+
+              output:
+                binding:
+                  jobs: Topic.OldJobs
+
+              flowId: 547ab8ec-0ce5-f111-84ea-6045bd005343
+
+            - kind: SetVariable
+              id: parseOldJob
+              variable: init:Topic.OJ
+              value: =IfError(Index(ParseJSON(Coalesce(Topic.OldJobs, "[]")), 1), ParseJSON("{}"))
+
+            - kind: SetVariable
+              id: setOldDutyText
+              variable: init:Topic.OldDutyText
+              value: =Trim(Substitute(Substitute(Substitute(Substitute(Text(Topic.OJ.principal_duties), "<br>", Char(10)), "<br/>", Char(10)), "&nbsp;", " "), "&amp;", "&"))
+
+            - kind: SetVariable
+              id: setOldDuties
+              variable: init:Topic.OldDuties
+              value: |-
+                =Filter(
+                  ForAll(If("•" in Topic.OldDutyText, Split(Topic.OldDutyText, "•"), Split(Topic.OldDutyText, Char(10))),
+                    {text: Trim(Substitute(Value, Char(10), " "))}),
+                  Len(text) > 0
+                )
+
+            - kind: SetVariable
+              id: setOldPurpose
+              variable: init:Topic.OldPurpose
+              value: =Trim(Substitute(Substitute(Substitute(Substitute(Text(Topic.OJ.purpose), "<br>", Char(10)), "<br/>", Char(10)), "&nbsp;", " "), "&amp;", "&"))
+
+            - kind: SetVariable
+              id: setOldEdu
+              variable: init:Topic.OldEdu
+              value: =Trim(Substitute(Substitute(Substitute(Substitute(Text(Topic.OJ.education), "<br>", Char(10)), "<br/>", Char(10)), "&nbsp;", " "), "&amp;", "&"))
+
+            - kind: SetVariable
+              id: setOldExp
+              variable: init:Topic.OldExp
+              value: =Trim(Substitute(Substitute(Substitute(Substitute(Text(Topic.OJ.work_experience), "<br>", Char(10)), "<br/>", Char(10)), "&nbsp;", " "), "&amp;", "&"))
+
+            - kind: SetVariable
+              id: setOldCert
+              variable: init:Topic.OldCert
+              value: =Trim(Substitute(Substitute(Substitute(Substitute(Text(Topic.OJ.certifications), "<br>", Char(10)), "<br/>", Char(10)), "&nbsp;", " "), "&amp;", "&"))
+
+            - kind: ConditionGroup
+              id: oldJobUsable
+              conditions:
+                - id: oldJobHasContent
+                  condition: =Len(Topic.OldPurpose) > 0 || CountRows(Topic.OldDuties) > 0
+                  actions:
+                    - kind: SetVariable
+                      id: rememberIntakeBeforeOldJob
+                      variable: init:Global.NP_IntakeBeforeOldJob
+                      value: =Global.NP_Intake
+
+                    - kind: SetVariable
+                      id: rememberAskedBeforeOldJob
+                      variable: init:Global.NP_AskedBeforeOldJob
+                      value: =Global.NP_AskedItems
+
+                    - kind: SetVariable
+                      id: saveOldTitle
+                      variable: Global.NP_OldJobTitle
+                      value: =Topic.LoadTitle
+
+                    - kind: SetVariable
+                      id: saveOldKSAs
+                      variable: Global.NP_OldJobKSAs
+                      value: =Trim(Substitute(Substitute(Substitute(Substitute(Text(Topic.OJ.ksas), "<br>", Char(10)), "<br/>", Char(10)), "&nbsp;", " "), "&amp;", "&"))
+
+                    - kind: SetVariable
+                      id: saveOldDraft
+                      variable: Global.NP_OldJobDraftJSON
+                      value: |-
+                        =JSON({
+                          purpose: Topic.OldPurpose,
+                          principal_duties: Topic.OldDuties,
+                          education: Topic.OldEdu,
+                          work_experience: Filter(ForAll(Split(Topic.OldExp, Char(10)), {text: Trim(Value)}), Len(text) > 0),
+                          certifications: Topic.OldCert
+                        })
+
+                    - kind: SetVariable
+                      id: fillFromOldJob
+                      variable: Global.NP_Intake
+                      value: |-
+                        ={
+                          RequestedTitle: Global.NP_Intake.RequestedTitle,
+                          Sales: Coalesce(Global.NP_Intake.Sales, With({v: Lower(Trim(Substitute(Substitute(Substitute(Substitute(Text(Topic.OJ.sales), "<br>", Char(10)), "<br/>", Char(10)), "&nbsp;", " "), "&amp;", "&")))}, If(Len(v) = 0, "", "non" in v || StartsWith(v, "no"), "No", "Yes"))),
+                          RelationshipManager: Coalesce(Global.NP_Intake.RelationshipManager, With({v: Lower(Trim(Substitute(Substitute(Substitute(Substitute(Text(Topic.OJ.relationship_manager), "<br>", Char(10)), "<br/>", Char(10)), "&nbsp;", " "), "&amp;", "&")))}, If(Len(v) = 0, "", StartsWith(v, "no") || "n/a" in v, "No", "Yes"))),
+                          NMLS: Coalesce(Global.NP_Intake.NMLS, With({v: Lower(Trim(Substitute(Substitute(Substitute(Substitute(Text(Topic.OJ.nmls), "<br>", Char(10)), "<br/>", Char(10)), "&nbsp;", " "), "&amp;", "&")))}, If(Len(v) = 0, "", StartsWith(v, "no") || "n/a" in v, "No", "Yes"))),
+                          BusinessReason: Global.NP_Intake.BusinessReason,
+                          PrimaryPurpose: Coalesce(Global.NP_Intake.PrimaryPurpose, Topic.OldPurpose),
+                          DailyWork: "Starts from the existing " & Topic.LoadTitle & " duties: " & Concat(Topic.OldDuties, text, "; ") & "." & If(IsBlank(Global.NP_Intake.DailyWork), "", " The manager also mentioned: " & Global.NP_Intake.DailyWork & "."),
+                          RequestType: Topic.OldKind & " - " & Topic.LoadTitle,
+                          ReportsTo: Global.NP_Intake.ReportsTo,
+                          HasDirectReports: Coalesce(Global.NP_Intake.HasDirectReports, With({v: Lower(Trim(Substitute(Substitute(Substitute(Substitute(Text(Topic.OJ.people_management), "<br>", Char(10)), "<br/>", Char(10)), "&nbsp;", " "), "&amp;", "&")))}, If("individual" in v, "No", "manages" in v, "Yes", ""))),
+                          DirectReportCount: Global.NP_Intake.DirectReportCount,
+                          Department: Global.NP_Intake.Department,
+                          OwnedScope: Coalesce(Global.NP_Intake.OwnedScope, "Same as the existing " & Topic.LoadTitle & ", apart from the changes described"),
+                          Decisions: Coalesce(Global.NP_Intake.Decisions, "Same as the existing " & Topic.LoadTitle & ", apart from the changes described"),
+                          Education: Global.NP_Intake.Education,
+                          EducationRequirement: Global.NP_Intake.EducationRequirement,
+                          Experience: Global.NP_Intake.Experience,
+                          ExperienceRequirement: Global.NP_Intake.ExperienceRequirement,
+                          LicenseStatus: Global.NP_Intake.LicenseStatus,
+                          LicenseDetails: Global.NP_Intake.LicenseDetails,
+                          ClassificationNotes: Global.NP_Intake.ClassificationNotes
+                          }
+
+                    - kind: SetVariable
+                      id: markOldFieldsAsked
+                      variable: Global.NP_AskedItems
+                      value: =Global.NP_AskedItems & "Sales;RelationshipManager;NMLS;PrimaryPurpose;DailyWork;RequestType;DirectReports;OwnedScope;Decisions;Education;Experience;Certifications;"
+
+                    - kind: SetVariable
+                      id: markOldLoaded
+                      variable: Global.NP_OldJobState
+                      value: ="Loaded"
+
+                    - kind: SetVariable
+                      id: showOldJob
+                      variable: Topic.DirectReply
+                      value: |-
+                        ="I found **" & Topic.LoadTitle & "**, so we can start from its job description instead of a blank page." & Char(10) & Char(10) &
+                        "**Purpose**" & Char(10) & Char(10) & Coalesce(Topic.OldPurpose, "Not listed") & Char(10) & Char(10) &
+                        "**Principal Duties and Responsibilities**" & Char(10) & Concat(Sequence(CountRows(Topic.OldDuties)), Text(Value) & ". " & Index(Topic.OldDuties, Value).text, Char(10)) & Char(10) & Char(10) &
+                        "**Education**" & Char(10) & Char(10) & Coalesce(Topic.OldEdu, "Not listed") & Char(10) & Char(10) &
+                        "**Work Experience**" & Char(10) & Char(10) & Coalesce(Topic.OldExp, "Not listed") & Char(10) & Char(10) &
+                        "**Certifications and Licenses**" & Char(10) & Char(10) & Coalesce(Topic.OldCert, "None listed") & Char(10) & Char(10) &
+                        "What's changing for this position? Tell me what to add, remove, or reword. If nothing is, just say so."
+
+                    - kind: SetVariable
+                      id: setLoadedAsk
+                      variable: Topic.FollowAsk
+                      value: ="What's changing from the existing " & Topic.LoadTitle & " job description? Tell me what to add, remove, or reword. If nothing is, just say so."
+
+                    - kind: SetVariable
+                      id: setLoadedItem
+                      variable: Topic.FollowItem
+                      value: ="OldJobChanges"
+
+              elseActions:
+                - kind: SetVariable
+                  id: markOldUnloadable
+                  variable: Global.NP_OldJobState
+                  value: ="None"
+
+                - kind: SetVariable
+                  id: setUnloadablePrefix
+                  variable: Topic.Prefix
+                  value: ="I couldn't load that job description, so we'll build this one from scratch." & Char(10) & Char(10)
+
+    - kind: SetVariable
       id: setDutyCount
       variable: init:Topic.DutyCount
       value: =CountRows(Filter(Split(Substitute(Substitute(Substitute(Global.NP_Intake.DailyWork, ";", ","), Char(10), ","), " and ", ","), ","), Not(IsBlank(Trim(Value)))))
@@ -455,6 +997,52 @@ beginDialog:
               value: =Global.NP_FollowUpsUsed & "DutiesMore;"
 
     - kind: SetVariable
+      id: setScreeningParts
+      variable: init:Topic.ScreeningParts
+      value: |-
+        =ForAll(Filter(Topic.OpenItems, Key in ["Sales", "RelationshipManager", "NMLS"]),
+          {P: Switch(Key,
+            "Sales", "have its own sales goals, such as deposit or loan targets",
+            "RelationshipManager", "manage its own portfolio of client relationships",
+            "take residential mortgage applications or discuss mortgage loan terms with consumers")}
+        )
+
+    - kind: ConditionGroup
+      id: combineScreeningQuestions
+      conditions:
+        - id: askScreeningTogether
+          condition: =IsBlank(Topic.FollowAsk) && Topic.Next.Key in ["Sales", "RelationshipManager", "NMLS"] && CountRows(Topic.ScreeningParts) > 1 && Not("Screening;" in Global.NP_FollowUpsUsed)
+          actions:
+            - kind: SetVariable
+              id: setScreeningAsk
+              variable: Topic.FollowAsk
+              value: |-
+                ="Will this role do any of these: " &
+                If(CountRows(Topic.ScreeningParts) = 2,
+                  First(Topic.ScreeningParts).P & ", or " & Last(Topic.ScreeningParts).P,
+                  Index(Topic.ScreeningParts, 1).P & "; " & Index(Topic.ScreeningParts, 2).P & "; or " & Index(Topic.ScreeningParts, 3).P) & "?"
+
+            - kind: SetVariable
+              id: setScreeningItem
+              variable: Topic.FollowItem
+              value: ="Screening"
+
+            - kind: SetVariable
+              id: setScreeningNote
+              variable: Topic.FollowNote
+              value: ="Ask about all of these together in one question and leave none out. Say they can just answer no if none apply."
+
+            - kind: SetVariable
+              id: markScreeningUsed
+              variable: Global.NP_FollowUpsUsed
+              value: =Global.NP_FollowUpsUsed & "Screening;"
+
+            - kind: SetVariable
+              id: markScreeningAsked
+              variable: Global.NP_AskedItems
+              value: =Global.NP_AskedItems & Concat(Filter(Topic.OpenItems, Key in ["Sales", "RelationshipManager", "NMLS"]), Key & ";")
+
+    - kind: SetVariable
       id: setRevisitItem
       variable: init:Topic.Revisit
       value: =First(Filter(Global.NP_Questions, ((";" & Key & ";") in Global.NP_SkippedItems || (Key = "RequestedTitle" && IsBlank(Global.NP_Intake.RequestedTitle))) && Not((";" & Key & ";") in Global.NP_SkipRevisited) && Key <> Global.NP_CurrentItem))
@@ -506,7 +1094,7 @@ beginDialog:
                 "BusinessReason", Global.NP_Intake.BusinessReason,
                 "PrimaryPurpose", Global.NP_Intake.PrimaryPurpose,
                 "DailyWork", Global.NP_Intake.DailyWork,
-                "RequestType", Global.NP_Intake.RequestType,
+                "RequestType", If(Global.NP_Intake.RequestType = "New" || Len(Global.NP_OldJobState) > 0, "", Global.NP_Intake.RequestType),
                 "ReportsTo", Global.NP_Intake.ReportsTo,
                 "DirectReports", If(Global.NP_Intake.HasDirectReports = "No", "None", Global.NP_Intake.HasDirectReports & If(IsBlank(Global.NP_Intake.DirectReportCount), "", " (" & Global.NP_Intake.DirectReportCount & ")")),
                 "Department", Global.NP_Intake.Department,
@@ -609,6 +1197,29 @@ beginDialog:
     - kind: ConditionGroup
       id: sendTurnReply
       conditions:
+        - id: showDirectReply
+          condition: =Len(Topic.DirectReply) > 0
+          actions:
+            - kind: SetVariable
+              id: sendDirectReply
+              variable: Global.NP_Reply
+              value: =Topic.DirectReply
+
+            - kind: SetVariable
+              id: setCurrentItemDirect
+              variable: Global.NP_CurrentItem
+              value: =Topic.FollowItem
+
+            - kind: SetVariable
+              id: setLastAskDirect
+              variable: Global.NP_LastAsk
+              value: =Topic.DirectReply
+
+            - kind: SetVariable
+              id: setLastQuestionDirect
+              variable: Global.NP_LastQuestion
+              value: =Topic.FollowAsk
+
         - id: askFollowUp
           condition: =!IsBlank(Topic.FollowAsk)
           actions:
@@ -633,7 +1244,12 @@ beginDialog:
             - kind: SetVariable
               id: sendFollowUpReply
               variable: Global.NP_Reply
-              value: =Coalesce(Topic.FollowReply.text, Topic.FollowAsk) & Topic.RecapList
+              value: =Topic.Prefix & Coalesce(Topic.FollowReply.text, Topic.FollowAsk) & Topic.RecapList
+
+            - kind: SetVariable
+              id: setLastQuestionFollowUp
+              variable: Global.NP_LastQuestion
+              value: =Topic.FollowAsk & If(Topic.FollowItem in ["SupervisorPick", "OldJobPick"], Char(10) & "- " & Substitute(Topic.FollowExamples, " | ", Char(10) & "- "), "") & Topic.RecapList
 
             - kind: SetVariable
               id: setCurrentItemFollowUp
@@ -643,7 +1259,7 @@ beginDialog:
             - kind: SetVariable
               id: setLastAskFollowUp
               variable: Global.NP_LastAsk
-              value: "=Coalesce(Topic.FollowReply.text, Topic.FollowAsk) & Topic.RecapList & If(Topic.FollowItem = \"SupervisorPick\", \" Options: \" & Global.NP_SupervisorOptions, \"\")"
+              value: "=Coalesce(Topic.FollowReply.text, Topic.FollowAsk) & Topic.RecapList & If(Topic.FollowItem in [\"SupervisorPick\", \"OldJobPick\"], \" Options: \" & Topic.FollowExamples, \"\")"
 
         - id: askNextQuestion
           condition: =!IsBlank(Topic.Next)
@@ -669,7 +1285,12 @@ beginDialog:
             - kind: SetVariable
               id: sendIntakeReply
               variable: Global.NP_Reply
-              value: =Coalesce(Topic.IntakeReply.text, Topic.Next.Ask)
+              value: =Topic.Prefix & Coalesce(Topic.IntakeReply.text, Topic.Next.Ask)
+
+            - kind: SetVariable
+              id: setLastQuestionNext
+              variable: Global.NP_LastQuestion
+              value: =Topic.Next.Ask
 
             - kind: SetVariable
               id: setCurrentItem

@@ -222,12 +222,28 @@ beginDialog:
         - id: managerStartsAnotherPosition
           condition: =Global.NP_Interp.structuredOutput.action = "new_position" && Global.NP_CurrentItem <> "Opening"
           actions:
+            - kind: SetVariable
+              id: callCreateFromLoop
+              variable: Global.NP_CallFromLoop
+              value: =true
+
             - kind: BeginDialog
               id: goToCreateFresh
               dialog: cr87b_JOBJARVIS.topic.CreateNewPosition_FLu
 
-            - kind: EndDialog
-              id: endAfterFreshStart
+            - kind: SetVariable
+              id: endCreateFromLoop
+              variable: Global.NP_CallFromLoop
+              value: =false
+
+            - kind: ConditionGroup
+              id: endUnlessKept
+              conditions:
+                - id: startedFresh
+                  condition: =IsBlank(Global.NP_Reply)
+                  actions:
+                    - kind: EndDialog
+                      id: endAfterFreshStart
 
         - id: managerWantsToPause
           condition: =Global.NP_Interp.structuredOutput.action = "pause" && Global.NP_CurrentItem <> "Opening"
@@ -263,11 +279,9 @@ beginDialog:
               id: resumeAfterHardStop
               variable: Global.NP_Reply
               value: |-
-                =If(
-                  Global.NP_Stage = "Intake" && CountRows(Filter(Global.NP_Questions, Key = Global.NP_CurrentItem)) > 0,
-                  "Back to the new position. " & First(Filter(Global.NP_Questions, Key = Global.NP_CurrentItem)).Ask,
-                  "To keep going, just reply to my last message."
-                )
+                =If(Global.NP_Stage = "Intake" && Len(Trim(Global.NP_LastQuestion)) > 0,
+                  "Back to the new position. " & Global.NP_LastQuestion,
+                  "To keep going, tell me what you'd like to change, or say it looks good.")
 
         - id: isQuestionOnly
           condition: =Global.NP_Interp.structuredOutput.action = "question" && IsBlank(Global.NP_Interp.structuredOutput.changed_fields) && IsBlank(Global.NP_Interp.structuredOutput.go_back_item) && Global.NP_CurrentItem <> "Opening"

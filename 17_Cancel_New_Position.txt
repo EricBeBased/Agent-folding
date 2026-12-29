@@ -53,12 +53,12 @@ beginDialog:
                 - kind: SetVariable
                   id: sendKept_toReply
                   variable: Global.NP_Reply
-                  value: ="Kept it. Just reply to my last message whenever you're ready to keep going."
+                  value: "=\"Kept it.\" & If(Global.NP_Stage = \"Intake\" && Len(Trim(Global.NP_LastQuestion)) > 0, \" Back to where we were:\" & Char(10) & Char(10) & Global.NP_LastQuestion, \" Tell me what you'd like to change, or say it looks good.\")"
 
           elseActions:
             - kind: SendActivity
               id: sendKept
-              activity: Kept it. Just reply to my last message whenever you're ready to keep going.
+              activity: "{\"Kept it.\" & If(Global.NP_Stage = \"Intake\" && Len(Trim(Global.NP_LastQuestion)) > 0, \" Back to where we were:\" & Char(10) & Char(10) & Global.NP_LastQuestion, \" Tell me what you'd like to change, or say it looks good.\")}"
 
     - kind: ConditionGroup
       id: endTurnUnlessInLoop

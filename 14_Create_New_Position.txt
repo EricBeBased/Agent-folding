@@ -37,9 +37,32 @@ beginDialog:
                       variable: Global.NP_OpeningText
                       value: =""
 
+                    - kind: SetVariable
+                      id: buildKeptMessage
+                      variable: init:Topic.KeptMsg
+                      value: |-
+                        ="Kept it" & If(IsBlank(Global.NP_Intake.RequestedTitle), "", ", **" & Global.NP_Intake.RequestedTitle & "** is just as you left it") & "." &
+                        If(Global.NP_Stage = "Intake" && Len(Trim(Global.NP_LastQuestion)) > 0,
+                          " Back to where we were:" & Char(10) & Char(10) & Global.NP_LastQuestion,
+                          " Tell me what you'd like to change, or say it looks good.")
+
+                    - kind: ConditionGroup
+                      id: deliverKeptMessage
+                      conditions:
+                        - id: keptFromLoop
+                          condition: =Global.NP_CallFromLoop
+                          actions:
+                            - kind: SetVariable
+                              id: keptToReply
+                              variable: Global.NP_Reply
+                              value: =Topic.KeptMsg
+
+                            - kind: EndDialog
+                              id: endKeptFromLoop
+
                     - kind: SendActivity
                       id: sendKeptCurrent
-                      activity: "Kept it{If(IsBlank(Global.NP_Intake.RequestedTitle), \"\", \", **\" & Global.NP_Intake.RequestedTitle & \"** is just as you left it\")}. Reply to my last question, or tell me what you'd like to change."
+                      activity: "{Topic.KeptMsg}"
 
                     - kind: CancelAllDialogs
                       id: endAfterKeptCurrent
@@ -59,14 +82,14 @@ beginDialog:
       variable: init:Global.NP_Questions
       value: |-
         =Table(
-        {Order: 1, Key: "RequestedTitle", Item: "proposed title", Ask: "What title are you proposing for this new position?", Examples: "", Explain: "The title sets the family and level, so the duties need to line up with it.", Note: "If the saved title was reformatted, show it in bold."},
-        {Order: 2, Key: "Sales", Item: "sales responsibility", Ask: "Will this role carry its own sales goals, such as deposit or loan targets?", Examples: "", Explain: "Roles with sales goals get standard sales language in the duties.", Note: ""},
-        {Order: 3, Key: "RelationshipManager", Item: "relationship manager", Ask: "Will this role own and manage an assigned portfolio of client relationships?", Examples: "", Explain: "", Note: ""},
-        {Order: 4, Key: "NMLS", Item: "NMLS registration", Ask: "Will this role take residential mortgage applications or discuss mortgage loan terms with consumers?", Examples: "", Explain: "Those activities require NMLS registration.", Note: ""},
-        {Order: 5, Key: "BusinessReason", Item: "business reason", Ask: "What business need is driving the creation of this position?", Examples: "", Explain: "A clear business need keeps the description focused on the ongoing work.", Note: "Ask for the specific need behind the role."},
-        {Order: 6, Key: "PrimaryPurpose", Item: "primary purpose", Ask: "In a sentence or two, what is the main purpose of this role?", Examples: "", Explain: "This becomes the Purpose statement at the top of the job description.", Note: ""},
-        {Order: 7, Key: "DailyWork", Item: "day-to-day duties", Ask: "What are the main duties this role will perform on a regular basis? Please list at least 5.", Examples: "", Explain: "These become the principal duties.", Note: "Always ask for at least 5 duties, one per line or separated by commas. If IntakeJSON already has DailyWork, say how many duties are listed so far and ask for the rest."},
-        {Order: 8, Key: "RequestType", Item: "new or replacement", Ask: "Is this a brand-new position, or does it replace, restructure, expand, or reduce an existing one?", Examples: "", Explain: "", Note: ""},
+        {Order: 1, Key: "RequestType", Item: "new or replacement", Ask: "Is this a brand-new position, or does it replace, restructure, expand, or reduce an existing one?", Examples: "", Explain: "", Note: ""},
+        {Order: 2, Key: "RequestedTitle", Item: "proposed title", Ask: "What title are you proposing for this new position?", Examples: "", Explain: "The title sets the family and level, so the duties need to line up with it.", Note: "If the saved title was reformatted, show it in bold. If RequestType names an existing job, ask whether this position keeps that title or needs a different one."},
+        {Order: 3, Key: "Sales", Item: "sales responsibility", Ask: "Will this role carry its own sales goals, such as deposit or loan targets?", Examples: "", Explain: "Roles with sales goals get standard sales language in the duties.", Note: ""},
+        {Order: 4, Key: "RelationshipManager", Item: "relationship manager", Ask: "Will this role own and manage an assigned portfolio of client relationships?", Examples: "", Explain: "", Note: ""},
+        {Order: 5, Key: "NMLS", Item: "NMLS registration", Ask: "Will this role take residential mortgage applications or discuss mortgage loan terms with consumers?", Examples: "", Explain: "Those activities require NMLS registration.", Note: ""},
+        {Order: 6, Key: "BusinessReason", Item: "business reason", Ask: "What business need is driving the creation of this position?", Examples: "", Explain: "A clear business need keeps the description focused on the ongoing work.", Note: "Ask for the specific need behind the role. If RequestType shows this replaces or changes an existing position, don't ask why the position is needed; ask what is driving the changes to the role."},
+        {Order: 7, Key: "PrimaryPurpose", Item: "primary purpose", Ask: "In a sentence or two, what is the main purpose of this role?", Examples: "", Explain: "This becomes the Purpose statement at the top of the job description.", Note: ""},
+        {Order: 8, Key: "DailyWork", Item: "day-to-day duties", Ask: "What are the main duties this role will perform on a regular basis? Please list at least 5.", Examples: "", Explain: "These become the principal duties.", Note: "Always ask for at least 5 duties, one per line or separated by commas. If IntakeJSON already has DailyWork, say how many duties are listed so far and ask for the rest."},
         {Order: 9, Key: "ReportsTo", Item: "reports to", Ask: "Who will this position report to? Please give the supervisor's full name.", Examples: "", Explain: "", Note: ""},
         {Order: 10, Key: "DirectReports", Item: "direct reports", Ask: "Will anyone report directly to this position, and if so, how many people?", Examples: "", Explain: "Direct reports decide whether people-leadership duties belong in the description.", Note: ""},
         {Order: 11, Key: "Department", Item: "department", Ask: "Which department will this position sit in?", Examples: "", Explain: "", Note: "If ReportsTo in IntakeJSON shows 'Department: X', offer X (the department name only, never the division) so the manager can confirm it. If it shows 'Teams:', offer those team names as the choices."},
@@ -76,6 +99,46 @@ beginDialog:
         {Order: 15, Key: "Experience", Item: "experience", Ask: "How many years of experience does this role need, in what area, and is it required or preferred?", Examples: "", Explain: "", Note: "Ask for amount, type, and required or preferred as one question."},
         {Order: 16, Key: "Certifications", Item: "certifications or licenses", Ask: "Are any certifications or licenses required or preferred for this role?", Examples: "", Explain: "", Note: "This is the last intake question."}
         )
+
+    - kind: SetVariable
+      id: setNPOldJobState
+      variable: init:Global.NP_OldJobState
+      value: =""
+
+    - kind: SetVariable
+      id: setNPOldJobTitle
+      variable: init:Global.NP_OldJobTitle
+      value: =""
+
+    - kind: SetVariable
+      id: setNPOldJobDraftJSON
+      variable: init:Global.NP_OldJobDraftJSON
+      value: =""
+
+    - kind: SetVariable
+      id: setNPOldJobKSAs
+      variable: init:Global.NP_OldJobKSAs
+      value: =""
+
+    - kind: SetVariable
+      id: setNPOldJobChanges
+      variable: init:Global.NP_OldJobChanges
+      value: =""
+
+    - kind: SetVariable
+      id: setNPOldJobOptions
+      variable: init:Global.NP_OldJobOptions
+      value: =""
+
+    - kind: SetVariable
+      id: setNPOldJobMatches
+      variable: init:Global.NP_OldJobMatches
+      value: =""
+
+    - kind: SetVariable
+      id: setNPLastQuestion
+      variable: init:Global.NP_LastQuestion
+      value: =""
 
     - kind: SetVariable
       id: setNPStage

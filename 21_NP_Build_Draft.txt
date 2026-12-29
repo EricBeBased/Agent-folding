@@ -1,0 +1,60 @@
+kind: AdaptiveDialog
+beginDialog:
+  kind: OnRedirect
+  id: main
+  actions:
+    - kind: SetVariable
+      id: setFromOldJob
+      variable: init:Topic.FromOldJob
+      value: =Not(Global.NP_HasDraft) && Len(Trim(Global.NP_OldJobDraftJSON)) > 0
+
+    - kind: SetVariable
+      id: buildOldJobRequest
+      variable: init:Topic.OldJobRequest
+      value: |-
+        =If(Not(Topic.FromOldJob), "",
+          "The current draft is the existing " & Global.NP_OldJobTitle & " job description, and this position starts from it. Make only the changes below and keep all other wording exactly as it is." & Char(10) &
+          If(IsBlank(Global.NP_Intake.RequestedTitle) || Lower(Trim(Global.NP_Intake.RequestedTitle)) = Lower(Trim(Global.NP_OldJobTitle)), "", "- Use the title " & Global.NP_Intake.RequestedTitle & " in the Purpose instead of " & Global.NP_OldJobTitle & "." & Char(10)) &
+          "- Changes the manager described: " & Coalesce(Trim(Global.NP_OldJobChanges), "none; the work is staying the same.") & Char(10) &
+          "- Write Education, Work Experience, and Certifications to match the intake." & Char(10) &
+          "In change_summary, say in one sentence that this draft starts from the existing " & Global.NP_OldJobTitle & " job description, and what changed.")
+
+    - kind: InvokeAIBuilderModelAction
+      id: draftNewPosition
+      input:
+        binding:
+          CurrentDraft: =If(Global.NP_HasDraft, JSON(Global.NP_Draft), Global.NP_OldJobDraftJSON)
+          IntakeJSON: "=JSON({captured: Global.NP_Intake, people_leadership: Global.NP_PeopleLeadership, readiness_review: Global.NP_ReadinessJSON})"
+          RevisionRequest: =If(Global.NP_HasDraft, Global.NP_RevRequest, Topic.OldJobRequest)
+
+      output:
+        binding:
+          predictionOutput: Topic.DraftOut
+
+      aIModelId: d0b1447a-903e-42d5-b19d-8faa15afe586
+
+    - kind: SetVariable
+      id: saveDraft
+      variable: init:Global.NP_Draft
+      value: =Topic.DraftOut.structuredOutput
+
+    - kind: ConditionGroup
+      id: noteOldJobStart
+      conditions:
+        - id: draftedFromOldJob
+          condition: =Topic.FromOldJob
+          actions:
+            - kind: SetVariable
+              id: setOldJobChangeNote
+              variable: Global.NP_ChangeNotes
+              value: =Global.NP_Draft.change_summary
+
+    - kind: SetVariable
+      id: markHasDraft
+      variable: Global.NP_HasDraft
+      value: =true
+
+    - kind: SetVariable
+      id: clearRevRequest
+      variable: Global.NP_RevRequest
+      value: =""

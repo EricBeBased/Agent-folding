@@ -1,0 +1,34 @@
+kind: AdaptiveDialog
+beginDialog:
+  kind: OnRedirect
+  id: main
+  actions:
+    - kind: InvokeAIBuilderModelAction
+      id: buildKSAs
+      input:
+        binding:
+          CurrentKSAs: =If(Global.NP_HasKSAs, JSON(Global.NP_KSAs), Global.NP_OldJobKSAs)
+          DraftJSON: =JSON(Global.NP_Draft)
+          IntakeJSON: "=JSON({captured: Global.NP_Intake, people_leadership: Global.NP_PeopleLeadership})"
+          RevisionRequest: =If(Global.NP_HasKSAs, Global.NP_KSARevRequest, If(IsBlank(Global.NP_OldJobKSAs), "", "CurrentKSAs is the plain list from the existing " & Global.NP_OldJobTitle & " job description. Sort the items into knowledge, skills, and abilities, keeping their wording wherever these rules allow. Remove any that no longer match the approved duties, and add ones the changed duties need."))
+
+      output:
+        binding:
+          predictionOutput: Topic.KSAOut
+
+      aIModelId: e7ba673a-00c7-473f-8690-8596f68724ef
+
+    - kind: SetVariable
+      id: saveKSAs
+      variable: init:Global.NP_KSAs
+      value: =Topic.KSAOut.structuredOutput
+
+    - kind: SetVariable
+      id: markHasKSAs
+      variable: Global.NP_HasKSAs
+      value: =true
+
+    - kind: SetVariable
+      id: clearKSARevRequest
+      variable: Global.NP_KSARevRequest
+      value: =""
