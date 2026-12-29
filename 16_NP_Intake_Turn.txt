@@ -363,13 +363,23 @@ beginDialog:
       value: =""
 
     - kind: SetVariable
-      id: setOldKind
+      id: initOldKind
       variable: init:Topic.OldKind
+      value: =""
+
+    - kind: SetVariable
+      id: initOldDetail
+      variable: init:Topic.OldDetail
+      value: =""
+
+    - kind: SetVariable
+      id: setOldKind
+      variable: Topic.OldKind
       value: =If(" - " in Global.NP_Intake.RequestType, Trim(Left(Global.NP_Intake.RequestType, Find(" - ", Global.NP_Intake.RequestType) - 1)), Trim(Global.NP_Intake.RequestType))
 
     - kind: SetVariable
       id: setOldDetail
-      variable: init:Topic.OldDetail
+      variable: Topic.OldDetail
       value: =If(" - " in Global.NP_Intake.RequestType, Trim(Mid(Global.NP_Intake.RequestType, Find(" - ", Global.NP_Intake.RequestType) + 3)), "")
 
     - kind: SetVariable
@@ -390,14 +400,37 @@ beginDialog:
                   condition: =Global.NP_CurrentItem = "OldJobChanges" && Global.NP_OldJobState = "Loaded" && Global.NP_Interp.structuredOutput.action = "skip"
                   actions:
                     - kind: SetVariable
-                      id: restoreIntake
+                      id: clearOldAnswers
                       variable: Global.NP_Intake
-                      value: =Global.NP_IntakeBeforeOldJob
+                      value: |-
+                        ={
+                          RequestedTitle: Global.NP_Intake.RequestedTitle,
+                          Sales: "",
+                          RelationshipManager: "",
+                          NMLS: "",
+                          BusinessReason: Global.NP_Intake.BusinessReason,
+                          PrimaryPurpose: "",
+                          DailyWork: "",
+                          RequestType: Global.NP_Intake.RequestType,
+                          ReportsTo: Global.NP_Intake.ReportsTo,
+                          HasDirectReports: "",
+                          DirectReportCount: "",
+                          Department: Global.NP_Intake.Department,
+                          OwnedScope: "",
+                          Decisions: "",
+                          Education: "",
+                          EducationRequirement: "",
+                          Experience: "",
+                          ExperienceRequirement: "",
+                          LicenseStatus: "",
+                          LicenseDetails: "",
+                          ClassificationNotes: Global.NP_Intake.ClassificationNotes
+                          }
 
                     - kind: SetVariable
-                      id: restoreAsked
+                      id: clearOldAsked
                       variable: Global.NP_AskedItems
-                      value: =Global.NP_AskedBeforeOldJob
+                      value: =Substitute(Global.NP_AskedItems, "Sales;RelationshipManager;NMLS;PrimaryPurpose;DailyWork;RequestType;DirectReports;OwnedScope;Decisions;Education;Experience;Certifications;", "")
 
                     - kind: SetVariable
                       id: clearOldDraft
@@ -738,7 +771,7 @@ beginDialog:
             - kind: SetVariable
               id: parseOldJob
               variable: init:Topic.OJ
-              value: =IfError(Index(ParseJSON(Coalesce(Topic.OldJobs, "[]")), 1), ParseJSON("{}"))
+              value: =IfError(First(Table(ParseJSON(Coalesce(Topic.OldJobs, "[]")))).Value, ParseJSON("{}"))
 
             - kind: SetVariable
               id: setOldDutyText
@@ -781,16 +814,6 @@ beginDialog:
                 - id: oldJobHasContent
                   condition: =Len(Topic.OldPurpose) > 0 || CountRows(Topic.OldDuties) > 0
                   actions:
-                    - kind: SetVariable
-                      id: rememberIntakeBeforeOldJob
-                      variable: init:Global.NP_IntakeBeforeOldJob
-                      value: =Global.NP_Intake
-
-                    - kind: SetVariable
-                      id: rememberAskedBeforeOldJob
-                      variable: init:Global.NP_AskedBeforeOldJob
-                      value: =Global.NP_AskedItems
-
                     - kind: SetVariable
                       id: saveOldTitle
                       variable: Global.NP_OldJobTitle
@@ -1000,11 +1023,13 @@ beginDialog:
       id: setScreeningParts
       variable: init:Topic.ScreeningParts
       value: |-
-        =ForAll(Filter(Topic.OpenItems, Key in ["Sales", "RelationshipManager", "NMLS"]),
-          {P: Switch(Key,
-            "Sales", "have its own sales goals, such as deposit or loan targets",
-            "RelationshipManager", "manage its own portfolio of client relationships",
-            "take residential mortgage applications or discuss mortgage loan terms with consumers")}
+        =Filter(
+          Table(
+            {P: "have its own sales goals, such as deposit or loan targets", Need: IsBlank(Global.NP_Intake.Sales) && Not("Unsure about sales:" in Global.NP_Intake.ClassificationNotes)},
+            {P: "manage its own portfolio of client relationships", Need: IsBlank(Global.NP_Intake.RelationshipManager) && Not("Unsure about relationship manager:" in Global.NP_Intake.ClassificationNotes)},
+            {P: "take residential mortgage applications or discuss mortgage loan terms with consumers", Need: IsBlank(Global.NP_Intake.NMLS)}
+          ),
+          Need
         )
 
     - kind: ConditionGroup
@@ -1040,7 +1065,7 @@ beginDialog:
             - kind: SetVariable
               id: markScreeningAsked
               variable: Global.NP_AskedItems
-              value: =Global.NP_AskedItems & Concat(Filter(Topic.OpenItems, Key in ["Sales", "RelationshipManager", "NMLS"]), Key & ";")
+              value: =Global.NP_AskedItems & "Sales;RelationshipManager;NMLS;"
 
     - kind: SetVariable
       id: setRevisitItem
